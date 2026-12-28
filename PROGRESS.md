@@ -7,8 +7,8 @@ Where the work is, so anyone (or a later session) can pick it up.
 | 1. README and docs | Done |
 | 2. Easy setup (first run, settings) | Done |
 | 3. Windows app | Done |
-| 4. Live demo (read-only) | Next |
-| 5. Alerts by webhook, new-device alerts | Not started |
+| 4. Live demo (read-only) | Done (not deployed) |
+| 5. Alerts by webhook, new-device alerts | Next |
 | 6. Login and roles | Not started |
 | 7. Security checks | Not started |
 | 8. Teach me | Not started |
@@ -47,3 +47,6 @@ Where the work is, so anyone (or a later session) can pick it up.
   check of the built program in `packaging/`. `.github/workflows/windows-app.yml` builds and checks it
   on Windows, and makes a draft release for a version tag. No tag has been pushed. Secrets can be
   kept in Windows Credential Manager through `secret_store.py`. Version is now 2.0.0.
+- **Phase 4.** `--public-demo` (see `docs/DEPLOY.md`), `security.py` (headers for every mode; read-only
+  and rate limits for the demo), `Dockerfile` and a CI job that runs the image with no network. The
+  Windows workflow from phase 3 passed on GitHub, including running the built `.exe`.

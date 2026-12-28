@@ -200,7 +200,8 @@ def create_app(
         response = TEMPLATES.TemplateResponse(
             request, "dashboard.html",
             {"mode": inventory.mode, "incident_token": change_token if allowed else "",
-             "show_settings": bool(request.scope.get("netmonlt_settings"))},
+             "show_settings": bool(request.scope.get("netmonlt_settings")),
+             "public_demo": request.scope.get("netmonlt_demo_minutes")},
         )
         response.headers["Cache-Control"] = "no-store"
         return response

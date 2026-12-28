@@ -73,6 +73,7 @@ details. If you prefer a file, copy `config/devices.real.example.yaml` to
 | Guided demo | [DEMO.md](docs/DEMO.md) |
 | Setting it up in the browser | [SETUP.md](docs/SETUP.md) |
 | The Windows app | [WINDOWS_APP.md](docs/WINDOWS_APP.md) |
+| A public, read-only demo | [DEPLOY.md](docs/DEPLOY.md) |
 | How it works and where the code is | [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Reachability, alerts and the latency chart | [MONITORING.md](docs/MONITORING.md) |
 | Incidents and write-ups | [INCIDENTS.md](docs/INCIDENTS.md) |
@@ -113,7 +114,7 @@ uv run ruff check .
 uv run pytest -q
 ```
 
-1659 automated tests run with lint on Ubuntu and Windows in CI. They never touch a network. The
+1752 automated tests run with lint on Ubuntu and Windows in CI. They never touch a network. The
 browser tests need Node.js, Playwright and Chromium, and are skipped where those are missing.
 
 ## AI-assisted development

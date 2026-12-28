@@ -26,6 +26,9 @@
   main { max-width:900px; margin:0 auto; }
   h1 { margin:0 0 4px; font-size:22px; }
   .sub { color:var(--muted); margin:0 0 16px; }
+  .sw-off.norate { background:var(--muted); opacity:.3; }
+  .under-heading { margin:-4px 0 8px; }
+  .alert-actions { padding:0 14px 12px; }
   .settings-link { float:right; color:var(--accent); }
   .banner { display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px;
             font-weight:600; background:var(--deg-bg); color:var(--deg); }
@@ -284,6 +287,8 @@
     {% if show_settings %}<a class="settings-link" href="/settings">Settings</a>{% endif %}
   </p>
   <div id="error" role="status"></div>
+  {% if public_demo %}<p class="inc-banner">This is a public, read-only demo. Every device is made up, and
+    it starts again from the beginning every {{ public_demo }} minutes.</p>{% endif %}
   <div id="paused" class="inc-banner" role="status" hidden>Monitoring is paused, so nothing is being checked.
     To carry on, choose "Resume monitoring" from the NetMonLT icon in the taskbar.</div>
   <div class="summary" id="summary"></div>
@@ -615,12 +620,12 @@
       <div id="qos-summary" class="chart-summary-line"></div>
       <div class="legend" aria-hidden="true">
         <span><i class="sw-gap"></i>No data: not polled</span>
-        <span><i class="sw-off" style="background:var(--muted);opacity:.3"></i>Polled, but no valid rate (first poll, reset, restart)</span>
+        <span><i class="sw-off norate"></i>Polled, but no valid rate (first poll, reset, restart)</span>
       </div>
     </div>
   </section>
   <h2>Recent alerts</h2>
-  <p class="inc-hint" style="margin:-4px 0 8px">The event log: every monitoring alert, exactly as raised.
+  <p class="inc-hint under-heading">The event log: every monitoring alert, exactly as raised.
     Incidents above group related alerts into one case. Resolving an incident moves its alerts out
     of the default view; nothing is ever deleted.</p>
   <div class="wrap" id="alerts-wrap">
@@ -639,7 +644,7 @@
     </table>
     <div class="empty" id="no-alerts" hidden></div>
     <div class="q-caption" id="alert-caption"></div>
-    <div class="actions" style="padding:0 14px 12px"><button type="button" class="inc-btn" id="alert-more" hidden>Show more</button></div>
+    <div class="actions alert-actions"><button type="button" class="inc-btn" id="alert-more" hidden>Show more</button></div>
   </div>
 </main>
 <script>

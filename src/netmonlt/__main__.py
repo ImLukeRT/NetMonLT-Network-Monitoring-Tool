@@ -17,7 +17,14 @@ from netmonlt.paths import user_data_dir
 from netmonlt.probes import IcmpProber, ProbeError, SimulatedProber
 from netmonlt.qos import QosClient
 from netmonlt.qos_sim import SimulatedQosClient
-from netmonlt.runtime import AppSource, Builder, FixedSource, Runtime, StartupError
+from netmonlt.runtime import (
+    AppSource,
+    Builder,
+    FixedSource,
+    PublicDemoSource,
+    Runtime,
+    StartupError,
+)
 from netmonlt.snmp import SimulatedSnmpClient, SnmpClient, SnmpConfigError
 from netmonlt.storage import Database
 from netmonlt.webapp import create_webapp
@@ -28,6 +35,7 @@ DEFAULT_INVENTORY = Path("config") / "devices.sim.yaml"
 DEFAULT_DB = Path("data") / "netmonlt.db"
 # Real and simulated history are kept in separate files so they can never be mixed up.
 DEFAULT_REAL_DB = Path("data") / "netmonlt-real.db"
+PUBLIC_DEMO_MINUTES = 30  # how often the public demo starts again from the beginning
 
 
 def _real_snmp_client(devices):
@@ -101,6 +109,15 @@ def prepare(inventory: Inventory) -> dict:
     return parts
 
 
+def prepare_public_demo(inventory: Inventory) -> dict:
+    """Like `prepare`, but it has no code that could contact anything."""
+    if inventory.mode != "simulated":
+        raise StartupError("the public demo only ever runs simulated devices")
+    return {"prober": SimulatedProber(), "snmp_client": SimulatedSnmpClient(),
+            "qos_client": SimulatedQosClient(),
+            "wifi_source": SimulatedWifiSource(inventory.wifi.sim)}
+
+
 def open_monitor(inventory: Inventory, parts: dict, db_path: Path, token: str):
     """Open the database and build the monitoring app. Returns (app, database)."""
     try:
@@ -154,6 +171,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--app", action="store_true",
                         help="easy mode: set everything up in the browser and keep your data in "
                              "your user folder (no --inventory or --db needed)")
+    parser.add_argument("--public-demo", action="store_true",
+                        help="the simulated demo for a public website: read-only, rate limited, "
+                             "nothing stored, real monitoring impossible")
+    parser.add_argument("--trusted-proxies", metavar="ADDRESSES", default=None,
+                        help="with --public-demo: the addresses or networks of your own reverse "
+                             "proxy, so visitors are told apart by the address it reports")
     parser.add_argument("--no-browser", action="store_true",
                         help="with --app: do not open the browser")
     parser.add_argument("--settings", action="store_true",
@@ -170,12 +193,29 @@ def main(argv: list[str] | None = None) -> int:
     if args.app and (args.inventory or args.db):
         parser.error("--app keeps its own files, so it cannot be combined with --inventory or --db")
 
+    if args.public_demo and (args.app or args.settings or args.inventory or args.db):
+        parser.error("--public-demo always runs the built-in demo, so it cannot be combined with "
+                     "--app, --settings, --inventory or --db")
+    if args.trusted_proxies and not args.public_demo:
+        parser.error("--trusted-proxies only applies to --public-demo")
+
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     token = secrets.token_urlsafe(32)
     url = f"http://{args.host}:{args.port}"
+    if args.public_demo:
+        # A visitor must never be mistaken for someone on this computer, so uvicorn's default of
+        # believing X-Forwarded-For from localhost is replaced by exactly what was asked for.
+        runtime = Runtime(PublicDemoSource(), Builder(prepare_public_demo, open_monitor), token)
+        print(f"NetMonLT public demo (simulated, read-only): {url}")
+        uvicorn.run(create_webapp(runtime, public_demo_minutes=PUBLIC_DEMO_MINUTES),
+                    host=args.host, port=args.port, log_level="warning", server_header=False,
+                    proxy_headers=bool(args.trusted_proxies),
+                    forwarded_allow_ips=args.trusted_proxies or "", limit_concurrency=300,
+                    timeout_keep_alive=10)
+        return 0
     builder = Builder(prepare, open_monitor)
     if args.app:
         folder = user_data_dir()

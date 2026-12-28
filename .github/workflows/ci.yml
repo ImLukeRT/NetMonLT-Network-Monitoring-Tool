@@ -17,3 +17,21 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run pytest -q -rs
+  demo-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: docker build -t netmonlt-demo .
+      - name: Run it with no network and nothing writable, and try to change something
+        run: |
+          docker run -d --name demo --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --memory 256m --network none netmonlt-demo
+          ask() { docker exec demo wget -q -O- "$@" http://127.0.0.1:8000$path; }
+          path=/healthz; for i in $(seq 30); do ask && break; sleep 1; done
+          path=/; ask | grep -q "public, read-only demo"
+          path=/api/incidents/1/acknowledge
+          if ask --post-data='{}'; then echo "a write was accepted"; exit 1; fi
+          test "$(docker exec demo id -u)" = 10001
+          docker logs demo

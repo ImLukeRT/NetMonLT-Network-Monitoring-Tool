@@ -16,6 +16,7 @@ def test_a_person_can_set_it_up_without_a_terminal(tmp_path):
     with serving(web) as base:
         seen = drive("setup_flow.js", base, *([shots] if shots else []))
     assert seen["errors"] == [] and seen["failed"] == []
+    assert seen["blocked"] == []  # the content security policy stops nothing the pages need
     assert seen["firstPage"] == "/setup"
     assert "at least one device" in seen["emptyError"]
     assert set(seen["fieldErrors"]) == {

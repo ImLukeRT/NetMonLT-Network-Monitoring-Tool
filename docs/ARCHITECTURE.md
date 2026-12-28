@@ -95,6 +95,7 @@ src/netmonlt/
   runtime.py       runs the monitor and swaps in a new one when settings change
   settings.py      the settings form: field-by-field checks, form to inventory and back
   config_file.py   safe rewriting of the YAML file (backup, atomic swap, hand-edit detection)
+  security.py      for every request: headers, body limit, rate limit, read-only mode
   access.py        who may change something: this computer, same site, with the page's token
   paths.py         the per-user data folder
   desktop.py       the desktop app: free port, browser, tray icon, pause

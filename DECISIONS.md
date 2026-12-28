@@ -48,3 +48,21 @@ Choices made while building v2, and why. Newest phase last.
   checksum, and says what a checksum does not prove.
 - **Validation errors never repeat what was typed.** FastAPI's default answer echoes the rejected
   value, which a test showed would have included an SNMP password.
+
+## Phase 4: public demo
+
+- **A separate mode, not a setting.** `--public-demo` cannot be combined with an inventory, settings
+  or app mode, so no combination of options makes it unsafe.
+- **Three independent refusals.** The outer layer refuses every method but GET and HEAD; the
+  inventory itself switches incident changes off; and the change token is never put in a page. Behind
+  a reverse proxy every visitor can look local, so "only this computer may change things" is not
+  enough on its own.
+- **Its start-up function names nothing that can use a network,** and a test reads the source to
+  keep it that way. The container is also run with no network in CI.
+- **It starts again every 30 minutes** instead of pruning. That bounds memory, and visitors see the
+  outage.
+- **The content security policy uses hashes** of the dashboard's own inline script and style, so the
+  single-file dashboard did not have to be split up, and injected scripts still cannot run.
+- **`X-Forwarded-For` is believed only from proxies that are named.** uvicorn trusts localhost by
+  default, which is wrong for a public server.
+- **Swagger UI (`/docs`) is off in the demo** because it loads scripts from a public CDN.

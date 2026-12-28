@@ -16,7 +16,7 @@ import json
 import logging
 import sqlite3
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
@@ -64,6 +64,27 @@ class FixedSource:
 
     def db_path(self, inventory: Inventory) -> Path:
         return self._db_path
+
+
+class PublicDemoSource:
+    """The built-in demo and nothing else, for strangers on the internet.
+
+    It has no file, no choice and no database on disk, and changing incidents is switched off in
+    the inventory itself, so this holds even if the web layer's own refusal were to fail.
+    """
+
+    can_choose = False
+    choice = DEMO
+    config = None
+
+    def load(self) -> Inventory:
+        demo = demo_inventory()
+        return replace(demo, incidents=replace(
+            demo.incidents, operator_actions=False, simulation_auto_documentation=False,
+            simulation_auto_resolve=False))
+
+    def db_path(self, inventory: Inventory) -> Path:
+        return Path(":memory:")
 
 
 class AppSource:
@@ -171,6 +192,19 @@ class Runtime:
             except (InventoryError, StartupError) as exc:
                 self.problem = str(exc)
                 log.error("monitoring did not start: %s", exc)
+
+    async def renew(self, linger_s: float = 5.0) -> None:
+        """Replace the monitor with a fresh one without a gap: the old one goes on answering
+        requests it has already begun. Only for a database in memory (the public demo)."""
+        async with self._lock:
+            old_context, old_db = self._context, self._db
+            self._context = None
+            await self._start_from_source()
+        await asyncio.sleep(linger_s)
+        if old_context is not None:
+            await old_context.__aexit__(None, None, None)
+        if old_db is not None:
+            old_db.close()
 
     async def set_paused(self, paused: bool) -> None:
         """Stop or resume measuring. While paused the dashboard still shows the history, and

@@ -8,7 +8,8 @@ const [base, executablePath, shots] = process.argv.slice(2);
   try { browser = await chromium.launch({ executablePath }); }
   catch (e) { console.log("SKIP: " + e); process.exit(3); }
   const page = await browser.newPage({ viewport: { width: 1000, height: 900 } });
-  const out = { errors: [], failed: [] };
+  const out = { errors: [], failed: [], blocked: [] };
+  page.on("console", (m) => { if (/Content Security Policy/i.test(m.text())) out.blocked.push(m.text()); });
   page.on("pageerror", (e) => out.errors.push(String(e)));
   page.on("response", (r) => { if (r.status() >= 500) out.failed.push(r.url()); });
   const shot = async (name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true }); };
@@ -81,6 +82,8 @@ const [base, executablePath, shots] = process.argv.slice(2);
   await page.getByRole("button", { name: "Try the demo" }).click();
   await page.waitForURL(base + "/");
   await page.waitForSelector("#rows tr");
+  await page.waitForSelector("#chart path, #chart circle, #chart rect", { state: "attached" });
+  await page.waitForTimeout(1500); // let every panel draw, so anything the policy blocks shows up
   out.demoBadge = await page.getByText("SIMULATED DATA").count();
   console.log(JSON.stringify(out));
   await browser.close();

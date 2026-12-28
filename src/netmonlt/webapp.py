@@ -6,6 +6,7 @@ and settings pages exist only when they are switched on, and answer only this co
 
 import asyncio
 import contextlib
+import logging
 from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
@@ -29,6 +30,7 @@ from netmonlt.config_file import (
 from netmonlt.inventory import InventoryError
 from netmonlt.runtime import DEMO, REAL, Runtime, StartupError
 from netmonlt.secret_store import MAX_SECRET_LENGTH, SecretStoreError
+from netmonlt.security import BodyLimit, RateLimit, ReadOnly, SecurityHeaders
 from netmonlt.settings import (
     SettingsForm,
     SettingsInvalid,
@@ -37,6 +39,8 @@ from netmonlt.settings import (
     removed_devices,
     to_form,
 )
+
+log = logging.getLogger(__name__)
 
 _HERE = Path(__file__).parent
 TEMPLATES = Jinja2Templates(directory=str(_HERE / "templates"))
@@ -58,14 +62,15 @@ class SecretBody(BaseModel):
 class _Monitor:
     """Passes a request to the monitoring app, or explains that there isn't one yet."""
 
-    def __init__(self, runtime: Runtime, settings: bool):
-        self._runtime, self._settings = runtime, settings
+    def __init__(self, runtime: Runtime, settings: bool, demo_minutes: int | None):
+        self._runtime, self._settings, self._demo_minutes = runtime, settings, demo_minutes
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         app: ASGIApp | None = self._runtime.app
         if app is not None:
             scope["netmonlt_settings"] = self._settings and is_local_request(Request(scope))
             scope["netmonlt_paused"] = self._runtime.paused
+            scope["netmonlt_demo_minutes"] = self._demo_minutes
             await app(scope, receive, send)
             return
         path = scope["path"]
@@ -82,9 +87,25 @@ class _Monitor:
 
 def create_webapp(
     runtime: Runtime, *, settings: bool = False, on_ready: Callable[[], None] | None = None,
+    public_demo_minutes: int | None = None,
 ) -> FastAPI:
     """Wrap a runtime. `settings` adds the setup and settings pages; `on_ready` is called once,
-    just after the server starts listening (the app uses it to open the browser)."""
+    just after the server starts listening (the app uses it to open the browser).
+
+    `public_demo_minutes` makes it safe to show to strangers: nothing can be changed, visitors are
+    rate limited, and the demo starts afresh that often (which also bounds its memory).
+    """
+    public = public_demo_minutes is not None
+    if public and settings:
+        raise ValueError("a public demo cannot have settings")
+
+    async def renew_regularly() -> None:
+        while True:
+            await asyncio.sleep(public_demo_minutes * 60)
+            try:
+                await runtime.renew()
+            except Exception:
+                log.exception("the demo could not be restarted; the old one carries on")
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -92,9 +113,14 @@ def create_webapp(
         if on_ready is not None:  # the socket opens right after this function yields
             loop = asyncio.get_running_loop()
             loop.call_later(0.5, lambda: loop.run_in_executor(None, on_ready))
+        renewing = asyncio.create_task(renew_regularly()) if public else None
         try:
             yield
         finally:
+            if renewing is not None:
+                renewing.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await renewing
             await runtime.stop()
 
     web = FastAPI(lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
@@ -113,7 +139,13 @@ def create_webapp(
 
     if settings:
         _add_settings(web, runtime)
-    web.mount("/", _Monitor(runtime, settings))
+    web.mount("/", _Monitor(runtime, settings, public_demo_minutes))
+    # The last one added is the outermost, so every answer, refusals included, gets the headers.
+    web.add_middleware(BodyLimit)
+    if public:
+        web.add_middleware(ReadOnly)
+        web.add_middleware(RateLimit)
+    web.add_middleware(SecurityHeaders, docs=not public)
     return web
 
 

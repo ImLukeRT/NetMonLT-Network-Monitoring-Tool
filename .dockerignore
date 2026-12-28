@@ -1,0 +1,7 @@
+# Only what the image needs goes in, so nothing private can be copied by accident.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+**/__pycache__
