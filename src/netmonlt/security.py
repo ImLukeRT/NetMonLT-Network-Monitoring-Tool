@@ -25,6 +25,9 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 _DASHBOARD = Path(__file__).parent / "templates" / "dashboard.html"
+# FastAPI can report requests and errors to a tracing service if the computer is set up for one.
+# NetMonLT only ever contacts what it was told to, so that is switched off here.
+NO_TELEMETRY = {"tracing": False, "metrics": False, "logs": False, "auto_configure": False}
 MAX_BODY_BYTES = 256 * 1024
 # The interactive API pages load Swagger UI from this public CDN, as FastAPI provides them.
 _DOCS_CSP = (

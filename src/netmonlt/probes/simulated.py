@@ -22,7 +22,8 @@ class SimulatedProber:
 
     async def ping(self, device: Device, count: int = 3) -> PingResult:
         profile = device.sim
-        rng = self._rngs.setdefault(device.name, random.Random(f"{self._seed}:{device.name}"))
+        rng = self._rngs.setdefault(device.name, random.Random(  # noqa: S311 - made-up data, repeatable
+            f"{self._seed}:{device.name}"))
         elapsed = self._clock() - self._started
         start = profile.outage_start_s
         in_outage = start is not None and start <= elapsed < start + profile.outage_duration_s

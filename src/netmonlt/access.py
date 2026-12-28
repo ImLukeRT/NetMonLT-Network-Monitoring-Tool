@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException, Request
 
 LOOPBACK_NAMES = {"localhost"}
-TOKEN_HEADER = "x-netmonlt-token"
+TOKEN_HEADER = "x-netmonlt-token"  # noqa: S105 - the name of a header
 USER_KEY = "netmonlt_user"  # where login.py leaves the signed-in user in the request's scope
 
 

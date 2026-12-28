@@ -74,10 +74,10 @@ A VPN to your home network is a good alternative to opening anything to the inte
 - **Changes** also need a token from the page itself, tied to that session, and must come from this site
   (CSRF protection). A role is checked before any page or API code runs, and anything new needs a login unless
   it is explicitly listed as public.
+- **Incident records name the signed-in person,** whatever the request claims. Settings changes are not recorded.
 - **Guessing is slowed:** 6 attempts, then one every 30 seconds for each visitor, and a looser limit for each
   name across all visitors. The second limit means somebody could make you wait by failing on purpose.
 
 ## What it does not do
 
-There is no two-factor login, no "forgotten password" email and no record of who changed an incident. The limits
-on guessing are kept in memory, so restarting NetMonLT resets them.
+There is no two-factor login and no "forgotten password" email. The limits on guessing are kept in memory, so restarting NetMonLT resets them.

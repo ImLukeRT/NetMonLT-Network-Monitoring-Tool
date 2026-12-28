@@ -1,0 +1,18 @@
+# Once a month, propose newer versions of what this project depends on, in one pull request each.
+# A new version has to be a week old, so one that was tampered with has time to be noticed.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule: {interval: monthly}
+    cooldown: {default-days: 7}
+    groups: {python: {patterns: ["*"]}}
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: monthly}
+    cooldown: {default-days: 7}
+    groups: {actions: {patterns: ["*"]}}
+  - package-ecosystem: docker
+    directory: /
+    schedule: {interval: monthly}
+    cooldown: {default-days: 7}

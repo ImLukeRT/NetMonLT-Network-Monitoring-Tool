@@ -30,7 +30,7 @@
 - **Data:** history and alerts are never pruned (fine for a demo, not for long-running use).
 - **Security:** login is optional and there is no built-in HTTPS, so use from other computers needs a
   web server in front (see [ACCOUNTS.md](ACCOUNTS.md)). There is no two-factor login and no record of
-  which person changed an incident.
+  who changed the settings.
 - **Alerts:** shown, logged and, if switched on, [sent to Discord or a webhook](ALERTS.md). The number of pings per check (3) and
   of agreeing checks before an alert (3) are fixed; the loss and latency limits can be changed.
 - **Settings page:** SNMP, QoS and simulation profiles are kept but can only be edited in the

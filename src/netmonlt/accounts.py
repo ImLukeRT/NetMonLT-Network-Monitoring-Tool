@@ -29,6 +29,8 @@ from pathlib import Path
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 
+from netmonlt.incidents import AUTO_ACTOR
+
 ACCOUNTS_FILE = "netmonlt-accounts.db"
 VIEWER, OPERATOR = "viewer", "operator"
 ROLES = (VIEWER, OPERATOR)
@@ -140,6 +142,8 @@ class Accounts:
         if not _NAME_RE.fullmatch(name):
             raise AccountError("Use 1 to 32 letters, numbers, dots, dashes or underscores, with no "
                                "spaces.", "name")
+        if name.lower() == AUTO_ACTOR:  # what the simulation signs its own entries with
+            raise AccountError("That name is reserved. Choose another.", "name")
         if role not in ROLES:
             raise AccountError("Choose viewer or operator.", "role")
         check_password(password, name)

@@ -66,6 +66,25 @@ def test_the_interactive_api_page_gets_its_own_policy_and_only_that_page(demo):
     assert "cdn.jsdelivr.net" not in demo.get("/docsx").headers["content-security-policy"]
 
 
+def test_nothing_is_reported_to_a_tracing_service(tmp_path, monkeypatch):
+    """Even on a computer set up to trace every program."""
+    trace = pytest.importorskip("opentelemetry.trace")
+    asked = []
+
+    class Provider(trace.TracerProvider):
+        def get_tracer(self, *args, **kwargs):
+            asked.append(args)
+            return trace.NoOpTracer()
+
+    monkeypatch.setattr(trace, "get_tracer_provider", Provider)
+    monkeypatch.setenv("FASTAPI_OTEL_AUTO_CONFIGURE", "true")
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://192.0.2.1:4318")
+    with running(AppSource(tmp_path / "home")) as (client, _):
+        client.post("/api/setup", json={"choice": "demo"}, headers=SEND)
+        assert client.get("/api/devices").status_code == 200
+    assert asked == []
+
+
 # ------------------------------------------------------------------ body size
 async def _echo(scope, receive, send):
     size, more = 0, True

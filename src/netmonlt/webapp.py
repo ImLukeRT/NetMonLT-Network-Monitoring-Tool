@@ -38,7 +38,14 @@ from netmonlt.login import LoginGate, account_routes, login_routes
 from netmonlt.notify import LABELS, SECRET_NAMES
 from netmonlt.runtime import DEMO, REAL, Runtime, StartupError
 from netmonlt.secret_store import MAX_SECRET_LENGTH, SecretStoreError
-from netmonlt.security import BodyLimit, HeadAsGet, RateLimit, ReadOnly, SecurityHeaders
+from netmonlt.security import (
+    NO_TELEMETRY,
+    BodyLimit,
+    HeadAsGet,
+    RateLimit,
+    ReadOnly,
+    SecurityHeaders,
+)
 from netmonlt.settings import (
     SettingsForm,
     SettingsInvalid,
@@ -137,7 +144,8 @@ def create_webapp(
                     await renewing
             await runtime.stop()
 
-    web = FastAPI(lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+    web = FastAPI(lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None,
+                  telemetry=NO_TELEMETRY)
     web.mount("/static", StaticFiles(directory=str(_HERE / "static")), name="static")
 
     @web.exception_handler(RequestValidationError)

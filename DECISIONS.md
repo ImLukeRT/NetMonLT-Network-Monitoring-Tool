@@ -106,3 +106,15 @@ Choices made while building v2, and why. Newest phase last.
   Reads change nothing, and every change needs the session's token as well.
 - **Length rules, no symbol rules,** following current NIST guidance.
 - **Password hashing settings are the library's defaults,** which follow RFC 9106.
+
+## Phase 7: security checks
+
+- **The secret scan and the package scan run as pinned command-line tools,** not as third-party actions, so less
+  outside code runs in the build. CodeQL is GitHub's own action.
+- **Any CodeQL finding fails the build,** and is printed in the log. A finding is either fixed or explained in
+  `docs/THREAT_MODEL.md`.
+- **Pillow's open weakness is ignored by its number.** There is no fixed version, and NetMonLT never uses the part
+  it is in. Ignoring that one number still lets the scan fail for anything new.
+- **FastAPI's built-in tracing is switched off.** It does nothing unless a computer is set up for it, but NetMonLT
+  promises to contact only what it was told to.
+- **With accounts, incident records carry the signed-in name.** This came out of writing the threat model.

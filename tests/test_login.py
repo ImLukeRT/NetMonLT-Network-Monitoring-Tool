@@ -208,6 +208,16 @@ def test_an_operator_can_work_on_incidents_from_another_computer(with_incident):
     assert client.get("/api/incidents").json()["can_modify"] is True
 
 
+def test_the_record_shows_who_really_did_it(with_incident):
+    app, notes = with_incident
+    client = signed_in(app, "op")
+    client.post(notes, json={"text": "mine", "actor": "somebody-else"}, headers=headers(client))
+    timeline = client.get(notes.removesuffix("/notes")).json()["report"]["observed"]
+    assert "somebody-else" not in str(timeline)
+    note = next(e for e in timeline["timeline"] if e.get("text") == "mine")
+    assert note["actor"] == "op"
+
+
 def test_forged_requests_are_refused(with_incident):
     """CSRF: the browser sends the cookie along, so more than the cookie is needed."""
     app, notes = with_incident

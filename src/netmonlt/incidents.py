@@ -377,8 +377,8 @@ def clean_text(value: Any, field_name: str, *, max_len: int, min_len: int = 0) -
 
 
 def clean_actor(value: Any) -> str:
-    """Who is recorded as acting. It is self-declared (there are no user accounts), so it is a
-    label for the audit trail, not proof of identity."""
+    """Who is recorded as acting. With accounts it is the signed-in person's name (api.py
+    sees to that). Without them it is self-declared: a label, not proof of identity."""
     if value is None or value == "":
         return DEFAULT_ACTOR
     if not isinstance(value, str) or not _ACTOR_RE.fullmatch(value.strip()):

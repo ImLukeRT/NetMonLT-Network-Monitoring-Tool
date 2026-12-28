@@ -16,6 +16,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: false # a release must not be built from files an earlier run left behind
       - name: Check that the tag matches the program's version
         if: startsWith(github.ref, 'refs/tags/')
         shell: bash

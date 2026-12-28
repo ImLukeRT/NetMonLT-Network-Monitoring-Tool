@@ -21,6 +21,7 @@ netmonlt-app = "netmonlt.desktop:main"
 [project.optional-dependencies]
 snmp = [
     "cryptography>=42",
+    "pyasn1>=0.6.5", # used by pysnmp; earlier ones can be stalled by a crafted reply
     "pysnmp>=7.1,<8",
 ]
 # The desktop app: a tray icon, and secrets kept in Windows Credential Manager.
@@ -60,4 +61,9 @@ line-length = 100
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+select = ["E", "F", "I", "UP", "B", "S"] # S: common security mistakes
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+"packaging/*" = ["S101", "S105", "S603", "S607"] # a check script that starts the built program
+"src/netmonlt/storage.py" = ["S608"] # tests/test_storage_sql.py checks what goes into each query

@@ -35,7 +35,7 @@ from netmonlt.probes.base import Prober
 from netmonlt.qos import QosClient
 from netmonlt.qos_adapters import ADAPTERS
 from netmonlt.qos_poller import qos_stale_after_s, run_qos_forever
-from netmonlt.security import Allowance, HeadAsGet
+from netmonlt.security import NO_TELEMETRY, Allowance, HeadAsGet
 from netmonlt.snmp import SnmpClient
 from netmonlt.snmp_poller import run_snmp_forever, snmp_stale_after_s
 from netmonlt.storage import Database
@@ -195,7 +195,8 @@ def create_app(
                 with contextlib.suppress(asyncio.CancelledError):
                     await task
 
-    app = FastAPI(title="NetMonLT", version=__version__, lifespan=lifespan)
+    app = FastAPI(title="NetMonLT", version=__version__, lifespan=lifespan,
+                  telemetry=NO_TELEMETRY)
     app.state.incident_token = change_token
     app.add_middleware(HeadAsGet)
 
@@ -212,6 +213,12 @@ def create_app(
         if not local_name(host_name(request)):
             return False, "open the dashboard as http://localhost or http://127.0.0.1 to change"
         return True, None
+
+    def who(request: Request, body: _Body) -> str | None:
+        """Whose name goes in the incident's record: the account's when signed in, whatever the
+        request claims. Without accounts it is only what the person typed."""
+        user = signed_in(request)
+        return user.name if user is not None else body.actor
 
     def require_person(request: Request) -> None:
         """Guard for the changes that are not about incidents."""
@@ -723,12 +730,12 @@ def create_app(
         }
 
     @app.post("/api/incidents/import", dependencies=[Depends(require_change)])
-    def import_history(body: ImportBody):
+    def import_history(request: Request, body: ImportBody):
         """Create incidents from the earlier alerts, exactly as previewed. Only adds incidents:
         alerts and existing incidents are never changed, and repeating it adds nothing."""
         if not incidents_cfg.enabled:
             raise inc.IncidentError(inc.IncidentError.NOT_FOUND, "incident management is disabled")
-        result = db.apply_import(incidents_cfg, simulated=simulated_mode, actor=body.actor,
+        result = db.apply_import(incidents_cfg, simulated=simulated_mode, actor=who(request, body),
                                  fingerprint=body.confirm, now=clock())
         return {**result, "counts": {**db.incident_counts(),
                                      "import_candidates": db.import_candidate_count()}}
@@ -759,13 +766,13 @@ def create_app(
                 **(extra or {})}
 
     @app.post("/api/incidents/{incident_id}/acknowledge", dependencies=[Depends(require_change)])
-    def acknowledge(incident_id: int, body: AckBody):
+    def acknowledge(request: Request, incident_id: int, body: AckBody):
         """Record that a person has seen this incident. Does not change monitoring state and does
         not resolve it. In simulation mode only, it also stores the example documentation (once);
         and only if the inventory enables automatic resolution may a recovered, documented
         simulated incident then be resolved automatically (never by this call alone)."""
         had_doc = db.get_auto_doc(incident_id) is not None
-        db.acknowledge_incident(incident_id, body.actor, body.note, clock(),
+        db.acknowledge_incident(incident_id, who(request, body), body.note, clock(),
                                 auto_doc=auto_doc_builder if auto_doc_enabled else None)
         resolved = run_auto_resolution()
         return changed(incident_id, {
@@ -793,35 +800,36 @@ def create_app(
                                      "auto_resolved": incident_id in resolved})
 
     @app.post("/api/incidents/{incident_id}/notes", dependencies=[Depends(require_change)])
-    def add_note(incident_id: int, body: NoteBody):
+    def add_note(request: Request, incident_id: int, body: NoteBody):
         """Add an investigation note (kept for good; notes are never edited or deleted)."""
-        event = db.add_incident_note(incident_id, body.actor, body.text, clock())
+        event = db.add_incident_note(incident_id, who(request, body), body.text, clock())
         return changed(incident_id, {"event_id": event.id})
 
     @app.put("/api/incidents/{incident_id}/report", dependencies=[Depends(require_change)])
-    def update_report(incident_id: int, body: ReportBody):
+    def update_report(request: Request, incident_id: int, body: ReportBody):
         """Edit the operator-entered write-up fields. Every change is appended to the audit
         trail with its new value, so earlier wording is never lost."""
         updates = body.model_dump(exclude_unset=True, exclude={"actor"})
         if not updates:
             raise inc.IncidentError(inc.IncidentError.INVALID_INPUT, "no write-up fields given")
-        db.update_incident_report(incident_id, body.actor, updates, clock())
+        db.update_incident_report(incident_id, who(request, body), updates, clock())
         return changed(incident_id)
 
     @app.post("/api/incidents/{incident_id}/resolve", dependencies=[Depends(require_change)])
-    def resolve(incident_id: int, body: ResolveBody):
+    def resolve(request: Request, incident_id: int, body: ResolveBody):
         """Close an incident. Needs a written resolution summary, and only works once monitoring
         has confirmed recovery. Monitoring evidence is left exactly as it is."""
         updates = body.model_dump(exclude_unset=True, exclude={"actor", "resolution_summary",
                                               "confirm_unknown_recovery"})
-        db.resolve_incident(incident_id, body.actor, body.resolution_summary, updates, clock(),
+        db.resolve_incident(incident_id, who(request, body), body.resolution_summary, updates,
+                            clock(),
                             confirm_unknown=body.confirm_unknown_recovery)
         return changed(incident_id)
 
     @app.post("/api/incidents/{incident_id}/reopen", dependencies=[Depends(require_change)])
-    def reopen(incident_id: int, body: ReopenBody):
+    def reopen(request: Request, incident_id: int, body: ReopenBody):
         """Reopen a resolved incident, with a reason. Its history stays."""
-        db.reopen_incident(incident_id, body.actor, body.reason, clock())
+        db.reopen_incident(incident_id, who(request, body), body.reason, clock())
         return changed(incident_id)
 
     @app.get("/api/interfaces")

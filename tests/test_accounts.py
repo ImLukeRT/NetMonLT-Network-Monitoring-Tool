@@ -66,6 +66,13 @@ def test_bad_names_are_refused(store, name):
     assert caught.value.field == "name"
 
 
+def test_the_simulations_own_name_cannot_be_taken(store):
+    from netmonlt.incidents import AUTO_ACTOR
+
+    with pytest.raises(AccountError, match="reserved"):
+        store.create(AUTO_ACTOR.upper(), GOOD, OPERATOR)
+
+
 def test_names_are_unique_whatever_the_capitals(store):
     store.create("Luke", GOOD, OPERATOR)
     with pytest.raises(AccountError, match="already"):

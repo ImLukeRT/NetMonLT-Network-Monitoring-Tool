@@ -1,0 +1,10 @@
+title = "NetMonLT"
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Names of environment variables, not their values"
+condition = "AND"
+regexTarget = "match"
+regexes = ['NETMONLT_SNMP_[A-Z0-9]+_(AUTH|PRIV)_KEY"']
+paths = ['tests/test_snmp_(sim|pysnmp)\.py']

@@ -213,9 +213,9 @@ inventory does not remove its incident records.
   body validation, so an outsider learns nothing.
 - If you bind to another interface, remote browsers can **view** incidents (as they can view
   everything else) but get 403 on every change. There are still no accounts or HTTPS.
-- The **actor** on an action is a self-declared label (letters, digits and a few punctuation
-  characters), not proof of identity. There is one trust domain: whoever can use the local
-  machine's browser can act. Do not treat the audit trail as non-repudiation.
+- With [accounts](ACCOUNTS.md), the **actor** on an action is the signed-in person's name, whatever the
+  request says. Without them it is a self-declared label (letters, digits and a few punctuation
+  characters), not proof of identity: whoever can use the local machine's browser can act. Do not treat the audit trail as non-repudiation.
 - Notes and write-ups are untrusted text: bounded in length, control and bidirectional
   characters removed, stored with parameterised SQL, returned as JSON or `text/markdown`, and drawn
   in the dashboard with `textContent` only (the script contains no `innerHTML`).

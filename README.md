@@ -93,9 +93,13 @@ details. If you prefer a file, copy `config/devices.real.example.yaml` to
   on an open address without one. Accounts have viewer and operator roles, Argon2id passwords and
   CSRF protection. Changes always need a token that other websites cannot read.
 - **Secrets stay out of files.** SNMPv3 credentials come from environment variables or Windows
-  Credential Manager and are never written to a file, the database, the log or an API response. SNMPv1/v2c, MD5 and DES are not supported.
+  Credential Manager and are never written to a file, the database, the log or an API response.
+  SNMPv1/v2c, MD5 and DES are not supported.
 - **Untrusted text stays text.** Notes and device data are length-limited, stored with
   parameterised SQL and drawn without HTML.
+
+[THREAT_MODEL.md](docs/THREAT_MODEL.md) says what could still go wrong, and
+[SECURITY.md](SECURITY.md) how to report a problem.
 
 Only monitor equipment you own or have permission to monitor. `authorized: true` is your
 statement that you do; the program cannot check it.
@@ -117,7 +121,7 @@ uv run ruff check .
 uv run pytest -q
 ```
 
-1983 automated tests run with lint on Ubuntu and Windows in CI. They never touch a network. The
+1989 automated tests run with lint on Ubuntu and Windows in CI. They never touch a network. The
 browser tests need Node.js, Playwright and Chromium, and are skipped where those are missing.
 
 ## AI-assisted development
