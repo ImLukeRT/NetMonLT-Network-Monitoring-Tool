@@ -17,7 +17,7 @@ which share one.
 | 6 | Medium | Accounts cannot be managed while the demo is in use | Fixed |
 | 7 | Medium | No test noticed when three protections were removed | Fixed |
 | 8 | Low | Several pages still said that there are no accounts | Open |
-| 9 | Low | A webhook could take longer than the documented 10 seconds | Open |
+| 9 | Low | A webhook could take longer than the documented 10 seconds | Fixed |
 | 10 | Low | A crash while saving could leave a private file that git would add | Open |
 | 11 | Low | Two unused constants | Open |
 | 12 | Low | A badly set up web server in front makes an operator elsewhere look local | Open |
@@ -108,6 +108,8 @@ fails in a situation that can really happen. **Low** means that little harm is p
 - **Where:** `webhook.py:129`
 - **What:** the 10 seconds began after connecting. Up to three addresses are tried first, at 5 seconds each.
 - **Reproduce:** use a name with three addresses that do not answer. It takes 15 seconds.
+- **Fix:** one limit covers connecting and sending. Looking up the name is the operating system's job and is not included,
+  which `ALERTS.md` now says. Test: `test_webhook.py`.
 
 ### 10. A private file that git would add (Low)
 

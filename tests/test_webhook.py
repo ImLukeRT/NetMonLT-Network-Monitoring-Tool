@@ -176,6 +176,24 @@ def test_a_service_that_drips_its_answer_is_cut_off(monkeypatch):
     thread.join(2)
 
 
+def test_connecting_counts_towards_the_time_limit(monkeypatch):
+    """Three addresses that never answer must not take three times as long."""
+    monkeypatch.setattr(webhook, "TOTAL_TIMEOUT_S", 0.3)
+    monkeypatch.setattr(webhook, "CONNECT_TIMEOUT_S", 0.2)
+    allowed = []
+
+    def never_answers(address, timeout):
+        allowed.append(timeout)
+        time.sleep(timeout)
+        raise TimeoutError
+
+    monkeypatch.setattr(socket, "create_connection", never_answers)
+    names(monkeypatch, "8.8.8.8", "8.8.4.4", "1.1.1.1")
+    with pytest.raises(WebhookError, match="did not answer"):
+        send(TARGET, {})
+    assert allowed[0] == 0.2 and sum(allowed) <= 0.301
+
+
 @pytest.mark.parametrize("status, header, retry, after, words", [
     (429, "7", True, 7.0, "fewer"), (429, "soon", True, None, "fewer"),
     (429, None, True, None, "fewer"),

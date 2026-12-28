@@ -68,7 +68,8 @@ see, such as your router's admin page. This is called server-side request forger
 - it connects to an address it has just checked, rather than looking the name up again, because a second
   look-up could give a different answer (DNS rebinding);
 - the certificate must be valid for the name, and TLS 1.2 is the minimum;
-- redirects are not followed, proxy settings are ignored, and the whole exchange ends after 10 seconds.
+- redirects are not followed, proxy settings are ignored, and connecting and sending together end after 10 seconds. (Looking the name up first is
+  left to the operating system, which has its own limit.)
 
 This also means a webhook on your own network cannot be used.
 

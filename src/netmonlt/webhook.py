@@ -21,6 +21,7 @@ import re
 import socket
 import ssl
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -130,9 +131,14 @@ class _PinnedConnection(http.client.HTTPSConnection):
         self._guard: socket.socket | None = None
 
     def connect(self) -> None:
+        end = time.monotonic() + TOTAL_TIMEOUT_S
+        failure: OSError = TimeoutError()
         for address in self._addresses[:3]:  # the first may be IPv6 on a network without it
+            left = end - time.monotonic()
+            if left <= 0:
+                raise failure
             try:
-                plain = socket.create_connection((address, 443), CONNECT_TIMEOUT_S)
+                plain = socket.create_connection((address, 443), min(CONNECT_TIMEOUT_S, left))
                 break
             except OSError as exc:
                 failure = exc
@@ -141,7 +147,8 @@ class _PinnedConnection(http.client.HTTPSConnection):
         # A socket timeout starts again with every byte received, so a service that answers one
         # byte at a time could hold us for ever. This ends the whole exchange after a fixed time.
         self._guard = plain.dup()  # still valid after TLS takes the original over
-        self._limit = threading.Timer(TOTAL_TIMEOUT_S, _hang_up, [self._guard])
+        left = max(0.0, end - time.monotonic())
+        self._limit = threading.Timer(left, _hang_up, [self._guard])
         self._limit.daemon = True
         self._limit.start()
         try:
