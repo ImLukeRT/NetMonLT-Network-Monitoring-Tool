@@ -8,7 +8,7 @@ Line numbers are from commit `910fa6b`, the version that was audited.
 
 | # | Severity | Finding | Status |
 |---|---|---|---|
-| 1 | High | On Windows, a file called `ping.exe` next to the program would be run | Open |
+| 1 | High | On Windows, a file called `ping.exe` next to the program would be run | Fixed |
 | 2 | Medium | Pausing while a message is being sent stops all later messages | Open |
 | 3 | Medium | A refused account change still changes the password | Open |
 | 4 | Medium | An old kind of private address passes the webhook check | Open |
@@ -33,6 +33,10 @@ fails in a situation that can really happen. **Low** means that little harm is p
   program that is double-clicked, that is its own folder, usually Downloads.
 - **Reproduce:** put any program named `ping.exe` in the folder with `NetMonLT.exe`, start it there and add a device.
   It was reproduced with Python's own lookup code given Windows' answers, not on a real desktop.
+- **Fix:** on Windows only `System32` is used, for these tools and for the Wi-Fi library, which had the same problem. The
+  Wi-Fi helper no longer imports from the current folder either. Tests: `test_system_tools.py`.
+- **Left over:** Windows itself loads some of its libraries from a program's own folder before the program starts. That is
+  true of every Windows program, so run `NetMonLT.exe` from a folder of its own.
 
 ### 2. Messages stop after a pause (Medium)
 

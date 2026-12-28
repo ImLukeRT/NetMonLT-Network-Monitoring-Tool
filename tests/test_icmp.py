@@ -264,7 +264,7 @@ def test_runner_failures_become_probe_errors(exc, message):
 
 
 def test_missing_ping_command_is_a_clear_error(monkeypatch):
-    monkeypatch.setattr("netmonlt.probes.icmp.shutil.which", lambda name: None)
+    monkeypatch.setattr("netmonlt.probes.icmp.system_tool", lambda *_: None)
     prober = IcmpProber(runner=Recorder())
     with pytest.raises(ProbeError, match="'ping' command was not found on PATH"):
         asyncio.run(prober.ping(authorized(), 3))

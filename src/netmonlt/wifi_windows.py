@@ -13,7 +13,6 @@ the commands are read-only queries about the adapter that already exists, run wi
 import asyncio
 import json
 import os
-import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -22,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from netmonlt.domain import WifiConfig
+from netmonlt.paths import system_tool
 from netmonlt.wifi import (
     CATEGORY_ERROR,
     CATEGORY_TIMEOUT,
@@ -94,7 +94,8 @@ class WindowsWifiSource:
         if python is None and getattr(sys, "frozen", False):
             self._helper = [sys.executable, WIFI_HELPER_FLAG]
         else:
-            self._helper = [python or sys.executable, "-m", "netmonlt.wifi_wlanapi"]
+            # -P: never import from the current folder.
+            self._helper = [python or sys.executable, "-P", "-m", "netmonlt.wifi_wlanapi"]
         self._netsh_path = netsh_path
         # A small dedicated pool: queries never wait behind (or starve) other work.
         self._executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="netmonlt-wifi")
@@ -138,11 +139,7 @@ class WindowsWifiSource:
 
     # ---- netsh text
     def _via_netsh(self) -> WifiReading:
-        path = self._netsh_path or shutil.which("netsh")
-        if not path:
-            system_root = os.environ.get("SystemRoot")
-            candidate = Path(system_root, "System32", "netsh.exe") if system_root else None
-            path = str(candidate) if candidate and candidate.is_file() else None
+        path = self._netsh_path or system_tool("netsh", self._platform)
         if not path:
             raise WifiError(CATEGORY_UNAVAILABLE)
         result = self._run([path, "wlan", "show", "interfaces"], NETSH_TIMEOUT_S)

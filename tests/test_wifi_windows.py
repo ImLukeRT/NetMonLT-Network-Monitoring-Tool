@@ -277,7 +277,7 @@ def test_the_native_helper_result_becomes_a_reading_marked_as_wlanapi():
                                                                        -60, 44)
     assert r.source == "wlanapi"
     argv, timeout = runner.calls[0]
-    assert argv == ["python-exe", "-m", "netmonlt.wifi_wlanapi"] and timeout <= 10
+    assert argv == ["python-exe", "-P", "-m", "netmonlt.wifi_wlanapi"] and timeout <= 10
 
 
 def test_the_helper_output_is_validated_not_trusted():
@@ -355,7 +355,6 @@ def test_timeouts_and_missing_programs_are_safe_categories(exc, category):
 
 
 def test_netsh_missing_from_the_system_is_unavailable(monkeypatch):
-    monkeypatch.setattr("netmonlt.wifi_windows.shutil.which", lambda name: None)
     monkeypatch.delenv("SystemRoot", raising=False)
     runner = Runner()
     assert failure_category(source(runner, backend="netsh", netsh_path=None)) == "unavailable"
@@ -371,7 +370,7 @@ def test_arguments_are_fixed_so_nothing_user_supplied_reaches_a_command_line():
     runner = Runner(helper_output(ok=True, interfaces=[]), CommandResult(0, b""))
     failure_category(source(runner))
     assert all(isinstance(part, str) for argv, _ in runner.calls for part in argv)
-    assert runner.calls[0][0][1:] == ["-m", "netmonlt.wifi_wlanapi"]
+    assert runner.calls[0][0][1:] == ["-P", "-m", "netmonlt.wifi_wlanapi"]
 
 
 # ------------------------------------------------------------------ the real command runner

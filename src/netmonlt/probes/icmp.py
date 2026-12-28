@@ -18,7 +18,6 @@ import ipaddress
 import math
 import os
 import re
-import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -26,6 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 from netmonlt.domain import Device, PingResult
+from netmonlt.paths import system_tool
 from netmonlt.probes.base import ProbeError
 
 _HOSTNAME_RE = re.compile(
@@ -214,7 +214,7 @@ class IcmpProber:
             )
 
     def _resolve_ping(self) -> str:
-        path = self._ping_path or shutil.which("ping")
+        path = self._ping_path or system_tool("ping", self._platform)
         if not path:
             raise ProbeError(
                 "the 'ping' command was not found on PATH. Windows and macOS include it; on "

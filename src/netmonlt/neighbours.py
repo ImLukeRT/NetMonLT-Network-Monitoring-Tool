@@ -17,7 +17,6 @@ import hmac
 import ipaddress
 import logging
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -27,6 +26,7 @@ from pathlib import Path
 from typing import Protocol
 
 from netmonlt.domain import NewDevicesConfig
+from netmonlt.paths import system_tool
 from netmonlt.storage import Database
 
 log = logging.getLogger(__name__)
@@ -116,7 +116,7 @@ class SystemNeighbours:
             except OSError:
                 raise NeighbourError("the system's list of nearby devices could not be "
                                      "read") from None
-        arp = shutil.which("arp")
+        arp = system_tool("arp", self._platform)
         if arp is None:
             raise NeighbourError("the system's 'arp' command was not found")
         return parse_table(self._run([arp, "-a" if self._platform == "win32" else "-an"]))

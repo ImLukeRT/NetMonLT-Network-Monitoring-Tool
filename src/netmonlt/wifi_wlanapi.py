@@ -55,6 +55,7 @@ OPCODE_CHANNEL_NUMBER = 8
 OPCODE_RSSI = 0x10000102
 RSSI_SOURCE = "Windows WLAN API (driver-reported)"
 ERROR_SERVICE_NOT_ACTIVE = 1062
+SEARCH_SYSTEM32 = 0x800  # LOAD_LIBRARY_SEARCH_SYSTEM32: not the program's own folder
 CLIENT_VERSION = 2
 
 
@@ -188,7 +189,8 @@ class CtypesWlanApi:
         if sys.platform != "win32":
             raise WifiError(CATEGORY_UNSUPPORTED_OS)
         try:
-            self._dll = ctypes.WinDLL("wlanapi.dll")  # type: ignore[attr-defined]
+            self._dll = ctypes.WinDLL(  # type: ignore[attr-defined]
+                "wlanapi.dll", winmode=SEARCH_SYSTEM32)
         except OSError:
             raise WifiError(CATEGORY_UNAVAILABLE) from None
         c = ctypes

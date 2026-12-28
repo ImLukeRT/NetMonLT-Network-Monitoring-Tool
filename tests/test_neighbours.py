@@ -56,7 +56,7 @@ def test_nonsense_is_ignored():
 
 def test_reading_the_list_uses_only_a_fixed_command_or_file(monkeypatch, tmp_path):
     ran = []
-    monkeypatch.setattr(nb.shutil, "which", lambda name: "/usr/sbin/" + name)
+    monkeypatch.setattr(nb, "system_tool", lambda name, _: "/usr/sbin/" + name)
     for platform, flag in (("win32", "-a"), ("darwin", "-an")):
         SystemNeighbours(platform, run=lambda argv: ran.append(argv) or WINDOWS).read()
         assert ran[-1] == ["/usr/sbin/arp", flag]
@@ -68,7 +68,7 @@ def test_reading_the_list_uses_only_a_fixed_command_or_file(monkeypatch, tmp_pat
 def test_it_says_when_the_list_cannot_be_read(monkeypatch, tmp_path):
     with pytest.raises(NeighbourError, match="could not be read"):
         SystemNeighbours("linux", tmp_path / "none").read()
-    monkeypatch.setattr(nb.shutil, "which", lambda name: None)
+    monkeypatch.setattr(nb, "system_tool", lambda *_: None)
     with pytest.raises(NeighbourError, match="not found"):
         SystemNeighbours("win32").read()
 
