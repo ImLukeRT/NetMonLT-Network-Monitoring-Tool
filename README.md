@@ -82,6 +82,7 @@ details. If you prefer a file, copy `config/devices.real.example.yaml` to
 | Quality grades and their formulas | [NETWORK_QUALITY.md](docs/NETWORK_QUALITY.md) |
 | SNMP, QoS and Wi-Fi | [SNMP.md](docs/SNMP.md), [QOS.md](docs/QOS.md), [WIFI.md](docs/WIFI.md) |
 | Every setting, and the JSON API | [CONFIGURATION.md](docs/CONFIGURATION.md), [API.md](docs/API.md) |
+| How it all works, in plain English | [LEARN.md](docs/LEARN.md) |
 | What was tested, and how | [TESTING.md](docs/TESTING.md) |
 
 ## Security
@@ -121,7 +122,7 @@ uv run ruff check .
 uv run pytest -q
 ```
 
-1994 automated tests run with lint on Ubuntu and Windows in CI. They never touch a network. The
+1997 automated tests run with lint on Ubuntu and Windows in CI. They never touch a network. The
 browser tests need Node.js, Playwright and Chromium, and are skipped where those are missing.
 
 ## AI-assisted development

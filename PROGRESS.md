@@ -11,8 +11,8 @@ Where the work is, so anyone (or a later session) can pick it up.
 | 5. Alerts by webhook, new-device alerts | Done |
 | 6. Login and roles | Done |
 | 7. Security checks | Done |
-| 8. Teach me | Next |
-| FINISH: clean clone, screenshots, pull request summary | Not started |
+| 8. Teach me | Done |
+| FINISH: clean clone, screenshots, pull request summary | Next |
 | Queued after FINISH: independent audit (docs/AUDIT.md) and fixes | Not started |
 
 ## The queued audit (asked for by Luke; do not start before FINISH)
@@ -60,3 +60,5 @@ Where the work is, so anyone (or a later session) can pick it up.
   secrets), Dependabot. Fixed: two packages with known weaknesses, a release build that could use an old cache,
   incident records that trusted the name in the request, and FastAPI's tracing left on. One package weakness
   (Pillow) has no fix yet and cannot be reached from NetMonLT.
+- **Phase 8.** `docs/LEARN.md`. The two features left for Luke are an availability figure and a CSV download of the
+  alerts. They are deliberately not built: do not add them.

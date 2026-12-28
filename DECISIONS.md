@@ -118,3 +118,9 @@ Choices made while building v2, and why. Newest phase last.
 - **FastAPI's built-in tracing is switched off.** It does nothing unless a computer is set up for it, but NetMonLT
   promises to contact only what it was told to.
 - **With accounts, incident records carry the signed-in name.** This came out of writing the threat model.
+
+## Phase 8: learning guide
+
+- **The two features left to build are availability and a CSV download.** Each touches the data, the API and the
+  page, and each has one trap worth meeting: missing data that must not be counted, and spreadsheet formulas.
+- **A test checks that the guide names every module,** so it cannot quietly fall behind the code.

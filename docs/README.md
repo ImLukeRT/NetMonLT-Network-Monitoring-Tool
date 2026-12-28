@@ -10,6 +10,7 @@
 - [ACCOUNTS.md](ACCOUNTS.md): signing in, roles, and use from other computers over HTTPS
 - [WINDOWS_APP.md](WINDOWS_APP.md): the Windows program: download, tray icon, checksum, building
 - [DEPLOY.md](DEPLOY.md): a read-only public copy of the demo
+- [LEARN.md](LEARN.md): every module in plain English, interview questions, and features to build
 - [THREAT_MODEL.md](THREAT_MODEL.md): what could go wrong, what stops it, and what is left
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the parts fit together, and where the code is
 - [LIMITATIONS.md](LIMITATIONS.md): what it does not do

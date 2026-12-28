@@ -7,7 +7,8 @@ import pytest
 
 from helpers import REPO_ROOT
 
-DOCS = [REPO_ROOT / "README.md", *sorted((REPO_ROOT / "docs").glob("*.md"))]
+DOCS = [REPO_ROOT / "README.md", REPO_ROOT / "SECURITY.md",
+        *sorted((REPO_ROOT / "docs").glob("*.md"))]
 
 
 def _slug(heading: str) -> str:
@@ -34,6 +35,15 @@ def test_every_relative_link_and_anchor_resolves(path):
                 r"^#+ (.+)$", _prose(linked), flags=re.M)}:
             broken.append(target)
     assert not broken
+
+
+def test_the_learning_guide_covers_every_module():
+    guide = (REPO_ROOT / "docs/LEARN.md").read_text(encoding="utf-8")
+    source = REPO_ROOT / "src/netmonlt"
+    modules = {p.relative_to(source).as_posix() for p in source.rglob("*.py")
+               if p.name != "__init__.py"}
+    assert not {m for m in modules if f"`{m}`" not in guide}
+    assert re.findall(r"^\*\*(\d+)\. ", guide, flags=re.M) == [str(n) for n in range(1, 26)]
 
 
 def test_the_readme_stays_short():
