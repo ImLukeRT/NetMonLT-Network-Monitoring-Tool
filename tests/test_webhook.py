@@ -6,6 +6,7 @@ import json
 import socket
 import ssl
 import threading
+import time
 
 import pytest
 
@@ -197,3 +198,14 @@ def test_no_error_or_representation_contains_the_address():
         send(TARGET, {}, resolve=lambda host: ["8.8.8.8"], post=fail)
     assert "SECRET" not in str(caught.value) and caught.value.__suppress_context__
     assert "SECRET" not in repr(TARGET) and "example" not in repr(TARGET)
+
+
+def test_a_hostile_address_is_refused_quickly():
+    """Patterns can be made to take very long by the right text, so the length is limited first."""
+    started = time.perf_counter()
+    for piece in ("0.", "a-.", "a", "a.", "-"):
+        with pytest.raises(AddressError):
+            parse_address("https://" + piece * 500_000, "webhook")
+        with pytest.raises(AddressError):
+            parse_address("https://" + (piece * 1024)[:1000] + "!", "webhook")
+    assert time.perf_counter() - started < 1

@@ -10,8 +10,8 @@ Where the work is, so anyone (or a later session) can pick it up.
 | 4. Live demo (read-only) | Done (not deployed) |
 | 5. Alerts by webhook, new-device alerts | Done |
 | 6. Login and roles | Done |
-| 7. Security checks | Next |
-| 8. Teach me | Not started |
+| 7. Security checks | Done |
+| 8. Teach me | Next |
 | FINISH: clean clone, screenshots, pull request summary | Not started |
 | Queued after FINISH: independent audit (docs/AUDIT.md) and fixes | Not started |
 
@@ -56,3 +56,7 @@ Where the work is, so anyone (or a later session) can pick it up.
 - **Between phases, as asked.** HEAD works wherever GET does; new app icon.
 - **Phase 6.** `accounts.py`, `login.py` (the gate), `docs/ACCOUNTS.md`. Without accounts only this computer is
   answered, and `--host` on an open address is refused. With accounts everybody signs in.
+- **Phase 7.** `docs/THREAT_MODEL.md`, `SECURITY.md`, `.github/workflows/security.yml` (CodeQL, packages, workflows,
+  secrets), Dependabot. Fixed: two packages with known weaknesses, a release build that could use an old cache,
+  incident records that trusted the name in the request, and FastAPI's tracing left on. One package weakness
+  (Pillow) has no fix yet and cannot be reached from NetMonLT.

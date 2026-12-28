@@ -124,7 +124,8 @@ week ([security.yml](../.github/workflows/security.yml)), except Bandit, whose r
 | gitleaks | Two possible keys in the history | **Not secrets:** they are the names of environment variables, in tests. Allowed by a narrow rule |
 | Bandit and ruff | 18 queries that are put together from pieces | **Reviewed:** the pieces are constants. A test now keeps it that way |
 | Bandit and ruff | Programs started by NetMonLT | **Reviewed:** fixed commands without a shell, with checked addresses |
-| CodeQL | CODEQL_RESULT | |
+| CodeQL | Four places where an error's text is shown to the person | **Harmless:** each text is a sentence written in the code. Unexpected errors show only "Internal Server Error", which is tested |
+| CodeQL | A pattern in the webhook address check that could be slow with repeated text | **Harmless:** the length is limited first. The longest address takes well under a millisecond, and speed is tested |
 
 ## Biggest risks left
 
