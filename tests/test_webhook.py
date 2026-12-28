@@ -3,6 +3,7 @@
 Nothing here uses a network: name look-ups and connections are replaced."""
 
 import json
+import re
 import socket
 import ssl
 import threading
@@ -133,7 +134,11 @@ def serve(monkeypatch, answer: bytes, hold=None):
     received, tls = [], FakeTls()
 
     def server():
-        received.append(theirs.recv(65536))
+        data = b""  # the head and the body may arrive separately: answer only once both have
+        while (match := re.search(rb"Content-Length: (\d+)\r\n.*?\r\n\r\n(.*)", data, re.S)) is None \
+                or len(match[2]) < int(match[1]):
+            data += theirs.recv(65536)
+        received.append(data)
         theirs.sendall(answer)
         if hold is not None:
             hold.wait(5)
@@ -155,7 +160,7 @@ def test_what_is_actually_sent(monkeypatch):
     head, body = received[0].split(b"\r\n\r\n", 1)
     assert head.startswith(b"POST /x?k=SECRET HTTP/1.1\r\nHost: hooks.example.com\r\n")
     assert b"User-Agent: NetMonLT\r\n" in head + b"\r\n"
-    assert json.loads(body or b"{}") in ({}, {"text": "hello"})  # may arrive in a second piece
+    assert json.loads(body) == {"text": "hello"}
     assert tls.names == ["hooks.example.com"]  # the certificate is checked against the name
     assert tls.minimum_version == ssl.TLSVersion.TLSv1_2
 
