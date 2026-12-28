@@ -60,6 +60,9 @@ Other web servers must pass on the original `Host` header (`proxy_set_header Hos
 `--host` and name it: `--trusted-proxies 192.168.1.2`. Only a named proxy, or one on this computer, is
 believed about who a visitor is.
 
+If a web server on this computer passes on neither of these (nginx does not unless told to), NetMonLT cannot tell its
+visitors from you. Without an account that lets anybody in. With one, an operator elsewhere can also change settings.
+
 A VPN to your home network is a good alternative to opening anything to the internet.
 
 ## How it is protected

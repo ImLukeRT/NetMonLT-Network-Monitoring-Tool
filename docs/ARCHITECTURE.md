@@ -41,7 +41,7 @@ flowchart LR
     wifi -->|"observations, status"| db
     db -->|"stored checks"| qual["Quality figures<br/>latency, jitter, loss, grade"]
     qual --> api
-    db --> api["FastAPI<br/>read-only JSON API"]
+    db --> api["FastAPI<br/>JSON API: reads, and guarded changes"]
     api --> ui["Dashboard<br/>HTML, JS, SVG charts"]
 ```
 

@@ -204,15 +204,14 @@ inventory does not remove its incident records.
 
 ## Security model
 
-- **Reading** incidents is like reading alerts. **Changing** them is accepted only from the
-  machine running NetMonLT: the client must be a loopback address, the request's `Host` must be
-  `localhost` or a loopback address (blocks DNS rebinding), any `Origin` must be local,
-  the body must be `application/json` (so a cross-site HTML form cannot send it), and it must
-  carry a random **per-process token** in `X-NetMonLT-Token`. The token is put in the page only
-  when the page is requested by a local client, and is never logged. These checks run before any
+- **Without accounts,** only the computer running NetMonLT gets an answer to anything: the client must be a
+  loopback address, and the request's `Host` must be `localhost` or a loopback address (blocks DNS rebinding).
+- **With [accounts](ACCOUNTS.md),** everybody signs in. A viewer can read incidents, and only an operator can change
+  them, from this computer or another one.
+- **Every change** must also come from this site (`Origin`), be `application/json` (so a cross-site HTML form cannot
+  send it), and carry a random token in `X-NetMonLT-Token`. The token is in the page only for somebody who may
+  make changes, belongs to their session if they signed in, and is never logged. These checks run before any
   body validation, so an outsider learns nothing.
-- If you bind to another interface, remote browsers can **view** incidents (as they can view
-  everything else) but get 403 on every change. There are still no accounts or HTTPS.
 - With [accounts](ACCOUNTS.md), the **actor** on an action is the signed-in person's name, whatever the
   request says. Without them it is a self-declared label (letters, digits and a few punctuation
   characters), not proof of identity: whoever can use the local machine's browser can act. Do not treat the audit trail as non-repudiation.

@@ -124,7 +124,7 @@ starts, so don't leave it for later (if you miss it, the history is still there;
 
     3. **Acknowledge** it (in this simulated demo that also stores the example documentation; see
        step 12), then **Add a note** such as *"Checked the uplink: looks fine"*. Both appear in
-       the timeline with a timestamp and the actor label (self-declared, there are no accounts). Try a note containing `<b>bold</b>` or `<script>alert(1)</script>`: it is shown
+       the timeline with a timestamp and the actor label (whatever was typed, unless you use [accounts](ACCOUNTS.md)). Try a note containing `<b>bold</b>` or `<script>alert(1)</script>`: it is shown
        as literal text.
     4. **Fill in the operator write-up**: set *Root cause status* to **Suspected** and write the
        cause, then **Save write-up**. The status *Confirmed* is refused without a stated cause.
@@ -142,9 +142,9 @@ starts, so don't leave it for later (if you miss it, the history is still there;
        15 minutes without resolving the incident: the simulation replays its outage, and the
        second outage joins the same incident as a recurrence. A fault after the incident is
        **resolved** opens a *new* incident instead, linked to the earlier one.
-    9. **Security.** Only the machine running NetMonLT can change incidents. Another computer that
-       can reach the page sees everything but gets a read-only view (no buttons, and 403 from
-       the API), even if you bind to `0.0.0.0`.
+    9. **Security.** Other computers get nothing at all until you add an [account](ACCOUNTS.md): NetMonLT
+       refuses to start on `--host 0.0.0.0` without one. After that, everybody signs in. A viewer sees
+       everything but has no buttons and gets 403 from the API. An operator can work on incidents.
 
 11. **Importing earlier alerts and the Recent alerts views.** Incident management only follows
     alerts raised after it was installed, so an existing database (like one from before the
@@ -243,10 +243,10 @@ PowerShell, `rm -r data` elsewhere).
   observed evidence plus blank operator fields and no invented cause or steps. Only simulated
   incidents get a labelled fictional example, and it states a cause only if the simulator defines
   one.
-- **Incident changes are local-only and non-destructive.** No endpoint deletes anything, the
-  event trail is append-only, and state changes need a loopback client and a per-process token.
+- **Incident changes are guarded and non-destructive.** No endpoint deletes anything, the
+  event trail is append-only, and changes need this computer or a signed-in operator, and a token from the page.
   In real mode, changes are off until your private inventory sets `incidents.operator_actions:
-  true`. Known limits: no accounts, so the actor label is self-declared; only ICMP alerts create
+  true`. Known limits: without accounts the actor label is self-declared; only ICMP alerts create
   incidents; and the incident workflow has been tested against the simulator, not a real outage.
 - **History can be imported without rewriting it.** The import replays stored alerts through the
   same correlation rules, only adds incidents, never touches an existing incident or alert, and

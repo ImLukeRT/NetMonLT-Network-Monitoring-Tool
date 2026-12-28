@@ -16,11 +16,11 @@ which share one.
 | 5 | Medium | Very large numbers and broken text cause a server error | Fixed |
 | 6 | Medium | Accounts cannot be managed while the demo is in use | Fixed |
 | 7 | Medium | No test noticed when three protections were removed | Fixed |
-| 8 | Low | Several pages still said that there are no accounts | Open |
+| 8 | Low | Several pages still said that there are no accounts | Fixed |
 | 9 | Low | A webhook could take longer than the documented 10 seconds | Fixed |
 | 10 | Low | A crash while saving could leave a private file that git would add | Fixed |
 | 11 | Low | Two unused constants | Fixed |
-| 12 | Low | A badly set up web server in front makes an operator elsewhere look local | Open |
+| 12 | Low | A badly set up web server in front makes an operator elsewhere look local | Accepted, documented |
 | 13 | Medium | A typed password could be lost without a word | Fixed |
 | 14 | Medium | Real measurements could be added to the simulated history | Fixed |
 
@@ -102,6 +102,7 @@ fails in a situation that can really happen. **Low** means that little harm is p
   the incidents on the dashboard
 - **What:** they said that only this computer can change incidents, and that other computers can read everything. Both
   changed when accounts were added.
+- **Fix:** each one now says what happens with and without accounts.
 
 ### 9. A webhook could take longer than documented (Low)
 
@@ -129,6 +130,8 @@ fails in a situation that can really happen. **Low** means that little harm is p
 - **What:** if a web server on the same computer passes on neither the visitor's address nor the original `Host`, a
   signed-in operator elsewhere is treated as being at this computer, so they can also change settings and accounts.
   Without accounts, everybody would be. NetMonLT cannot see the difference.
+- **Why it stays:** nothing in such a request shows where it came from. `ACCOUNTS.md` gives the right setup for Caddy and
+  nginx, says to add an account first, and now says what happens otherwise.
 
 ### 13. A typed password could be lost without a word (Medium)
 
