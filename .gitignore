@@ -11,6 +11,8 @@ dist/
 data/
 # Your own real-device inventory (private network addresses)
 config/devices.real.yaml
+# A new version of an inventory, for the moment before it replaces the old one
+.*.yaml.*
 # Copies the settings page keeps before changing an inventory
 backups/
 # SNMPv3 credentials: never commit these

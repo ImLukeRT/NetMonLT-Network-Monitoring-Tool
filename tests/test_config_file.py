@@ -2,10 +2,14 @@
 
 import os
 import sys
+from fnmatch import fnmatch
+from pathlib import Path
 
 import pytest
 import yaml
 
+from helpers import REPO_ROOT
+from netmonlt import config_file
 from netmonlt.config_file import (
     MAX_BACKUPS,
     NO_FILE,
@@ -151,3 +155,16 @@ def test_unreadable_and_oversized_files_are_explained(config, monkeypatch):
     config.path.write_text("- a list\n", encoding="utf-8")
     with pytest.raises(InventoryError, match="must be a YAML mapping"):
         config.read()
+
+
+def test_a_half_written_file_would_not_be_added_to_git(tmp_path, monkeypatch):
+    """Before it replaces the old one, a new file has a temporary name. It holds private addresses,
+    so if the power went at that moment, git must ignore what is left."""
+    made = []
+    monkeypatch.setattr(config_file.os, "replace", lambda a, b: made.append(Path(a).name))
+    config_file.ConfigFile(tmp_path / "devices.real.yaml").save(
+        {"mode": "real", "devices": [
+            {"name": "nas", "address": "192.0.2.9", "type": "nas", "authorized": True}]},
+        revision="none")
+    ignored = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").split("\n")
+    assert made and all(any(fnmatch(name, rule) for rule in ignored) for name in made)
