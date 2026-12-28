@@ -11,7 +11,7 @@ Line numbers are from commit `910fa6b`, the version that was audited.
 | 1 | High | On Windows, a file called `ping.exe` next to the program would be run | Fixed |
 | 2 | Medium | Pausing while a message is being sent stops all later messages | Fixed |
 | 3 | Medium | A refused account change still changes the password | Fixed |
-| 4 | Medium | An old kind of private address passes the webhook check | Open |
+| 4 | Medium | An old kind of private address passes the webhook check | Fixed |
 | 5 | Medium | Very large numbers and broken text cause a server error | Open |
 | 6 | Medium | Accounts cannot be managed while the demo is in use | Open |
 | 7 | Medium | No test noticed when three protections were removed | Open |
@@ -61,6 +61,8 @@ fails in a situation that can really happen. **Low** means that little harm is p
 - **What:** `fec0::/10` is a retired range for private IPv6 networks, but Python calls it global. `192.88.99.0/24`, a retired
   relay range, also passed. Some old networks still use the first one.
 - **Reproduce:** `is_public("fec0::1")` returned `True`.
+- **Fix:** for IPv6, only the range that public addresses come from is accepted, instead of refusing known bad ranges.
+  Tests: `test_webhook.py`.
 
 ### 5. Very large numbers and broken text cause a server error (Medium)
 

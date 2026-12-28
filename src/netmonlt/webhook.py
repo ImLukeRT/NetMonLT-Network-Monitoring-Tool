@@ -36,6 +36,8 @@ _DISCORD_PATH = re.compile(r"/api(/v\d{1,2})?/webhooks/\d{5,25}/[A-Za-z0-9_-]{20
 # Addresses that carry another address inside them and could smuggle in a private one.
 _WRAPPERS = [ipaddress.ip_network(n) for n in ("64:ff9b::/96", "64:ff9b:1::/48", "2002::/16",
                                                "2001::/32", "::/96")]
+_PUBLIC_IPV6 = ipaddress.ip_network("2000::/3")  # every public IPv6 address so far is in here
+_OLD_RELAYS = ipaddress.ip_network("192.88.99.0/24")  # led to whichever 6to4 relay was nearest
 
 
 class WebhookError(Exception):
@@ -98,8 +100,10 @@ def is_public(address: str) -> bool:
     if isinstance(ip, ipaddress.IPv6Address):
         if ip.ipv4_mapped is not None:
             ip = ip.ipv4_mapped
-        elif any(ip in network for network in _WRAPPERS):
+        elif ip not in _PUBLIC_IPV6 or any(ip in network for network in _WRAPPERS):
             return False
+    if ip in _OLD_RELAYS:
+        return False
     return ip.is_global and not ip.is_multicast and not ip.is_reserved
 
 

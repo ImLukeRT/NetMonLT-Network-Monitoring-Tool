@@ -63,7 +63,8 @@ def test_other_addresses_are_refused_with_a_reason_that_does_not_repeat_them(url
     10.0.0.1 172.16.0.1 192.168.1.1 127.0.0.1 169.254.169.254 100.64.0.1 0.0.0.0 192.0.2.1
     198.18.0.1 224.0.0.1 255.255.255.255 ::1 :: fe80::1 fe80::1%eth0 fc00::1 ff02::1
     ::ffff:10.0.0.1 ::ffff:127.0.0.1 ::10.0.0.1 64:ff9b::a00:1 64:ff9b:1::a00:1 2002:a00:1::
-    2001:0:4136:e378:8000:63bf:3fff:fdd2 not-an-address""".split())
+    2001:0:4136:e378:8000:63bf:3fff:fdd2 fec0::1 fec0:0:0:ffff::1 5f00::1 4000::1 3fff::1
+    2001:db8::1 192.88.99.1 not-an-address""".split())
 def test_addresses_that_are_not_on_the_public_internet(address):
     assert not is_public(address)
 
