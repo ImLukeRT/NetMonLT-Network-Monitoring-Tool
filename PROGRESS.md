@@ -1,0 +1,42 @@
+# Progress on the v2 branch
+
+Where the work is, so anyone (or a later session) can pick it up.
+
+| Phase | Status |
+|---|---|
+| 1. README and docs | Done |
+| 2. Easy setup (first run, settings) | Next |
+| 3. Windows app | Not started |
+| 4. Live demo (read-only) | Not started |
+| 5. Alerts by webhook, new-device alerts | Not started |
+| 6. Login and roles | Not started |
+| 7. Security checks | Not started |
+| 8. Teach me | Not started |
+| FINISH: clean clone, screenshots, pull request summary | Not started |
+| Queued after FINISH: independent audit (docs/AUDIT.md) and fixes | Not started |
+
+## The queued audit (asked for by Luke; do not start before FINISH)
+
+1. Audit the branch as if someone else wrote it: bugs, half-finished features, confusing screens,
+   dead code, weak tests, and untrue claims in the docs.
+2. Security review: login and sessions, every write endpoint, input validation, XSS, CSRF, SSRF,
+   path traversal, secret handling, the installer, Docker, CI permissions and dependencies. Try to
+   break the read-only demo mode.
+3. Record confirmed findings only in `docs/AUDIT.md`: severity, file and line, how to reproduce,
+   status.
+4. Fix critical and high first, then medium. Each fix gets a test that fails without it, and its
+   own commit. Run ruff and all tests.
+5. Update the pull request summary: fixed, still open, not tested on real hardware.
+
+## How to work on it
+
+- Stay on `v2`. Never weaken a test. No secrets, no invented results.
+- `uv run ruff check .` and `uv run pytest -q` (or `uv run --with pytest-xdist pytest -q -n 4`,
+  about twice as fast) must pass before each commit.
+- Decisions and their reasons are in [DECISIONS.md](DECISIONS.md).
+
+## Log
+
+- **Phase 1.** README cut from 1,244 lines to about 120. Every section moved to its own file in
+  `docs/` with its content kept. Old repository URLs replaced. The README said 1,459 tests; the
+  suite had 1,518. A test now fails if the stated number is wrong.

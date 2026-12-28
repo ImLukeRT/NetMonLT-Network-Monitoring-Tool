@@ -1,0 +1,24 @@
+# NetMonLT documentation
+
+[Back to the project README](../README.md)
+
+**Start here**
+
+- [DEMO.md](DEMO.md): a guided tour of the simulated demo
+- [ARCHITECTURE.md](ARCHITECTURE.md): how the parts fit together, and where the code is
+- [LIMITATIONS.md](LIMITATIONS.md): what it does not do
+
+**What it measures**
+
+- [MONITORING.md](MONITORING.md): reachability, alerts and the latency chart
+- [NETWORK_QUALITY.md](NETWORK_QUALITY.md): latency, jitter, packet loss and the grades
+- [SNMP.md](SNMP.md): interface traffic and errors over SNMPv3
+- [QOS.md](QOS.md): QoS counters over SNMPv3
+- [WIFI.md](WIFI.md): this computer's own Wi-Fi signal
+
+**What you do with it**
+
+- [INCIDENTS.md](INCIDENTS.md): acknowledging, investigating and resolving
+- [CONFIGURATION.md](CONFIGURATION.md): every setting in the YAML file
+- [API.md](API.md): the JSON API
+- [TESTING.md](TESTING.md): what is tested, and what is not

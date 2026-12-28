@@ -3,7 +3,7 @@
 Everything here uses the default **simulated** devices: no network, no admin rights and no
 hardware. The dashboard is labelled **SIMULATED DATA** throughout.
 
-**Set up** (once, from the repository root; see the [README](../README.md#quick-start-simulated-demo)):
+**Set up** (once, from the repository root; see the [README](../README.md#quick-start)):
 
 ```powershell
 uv sync
