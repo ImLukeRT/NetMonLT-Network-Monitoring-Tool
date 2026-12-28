@@ -2,7 +2,8 @@
 
 Uses only the standard library and only this computer. It starts the program with an empty data
 folder, goes through first-run setup, waits for the demo to measure something, starts a second copy,
-and tries the Wi-Fi helper.
+adds an
+account and signs in, and tries the Wi-Fi helper.
 """
 
 import http.client
@@ -59,6 +60,18 @@ def main():
             second = subprocess.run([program, "--no-browser", "--no-tray"], env=env, timeout=60)
             assert second.returncode == 0, "a second copy should hand over to the first"
             print("ok: a second copy hands over to the first")
+
+            password = "four-unrelated-words-here"
+            send = {"Content-Type": "application/json", "X-NetMonLT-Token": token}
+            status, answer = ask(port, "POST", "/api/accounts", {
+                "name": "check", "password": password, "role": "operator"}, send)
+            assert status == 200, answer
+            assert ask(port, "GET", "/api/devices")[0] == 401, "login should now be required"
+            for given, expected in (("wrong", 401), (password, 200)):
+                status, answer = ask(port, "POST", "/api/login", {
+                    "name": "check", "password": given}, {"Content-Type": "application/json"})
+                assert status == expected, answer
+            print("ok: accounts and login work")
 
             helper = subprocess.run([program, "--wifi-helper"], env=env, timeout=60,
                                     capture_output=True)

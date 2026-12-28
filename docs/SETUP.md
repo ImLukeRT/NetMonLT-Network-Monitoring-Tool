@@ -62,6 +62,6 @@ uv run netmonlt --inventory config/devices.real.yaml --settings
 
 ## Who can use it
 
-Only this computer: another computer on the network gets "Settings can only be opened on the
+Only this computer, and once there are [accounts](ACCOUNTS.md) only an operator: another computer gets "Settings can only be opened on the
 computer running NetMonLT". Each change also needs a random token that only the page itself
 contains, so another website cannot make the change for you.

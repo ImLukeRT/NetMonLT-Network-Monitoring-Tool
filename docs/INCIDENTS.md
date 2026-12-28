@@ -149,7 +149,7 @@ Incident management started with your newest existing alert, so alerts raised **
 upgraded appear in Recent alerts but in no incident. To investigate, document and resolve those
 earlier outages, use **Import historical alerts** in the Incidents section. It is explicit and
 opt-in: nothing is ever imported automatically, and it follows the same rules as every other
-change (local machine only; in real mode your inventory must set `incidents.operator_actions: true`).
+change (this computer only, or a signed-in [operator](ACCOUNTS.md); in real mode your inventory must set `incidents.operator_actions: true`).
 
 1. When earlier alerts are not in any incident, the section says how many, with **Preview import…**.
 2. The preview shows what would be created (how many incidents, how many auto-recovered, how many

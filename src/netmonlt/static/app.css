@@ -43,6 +43,8 @@ input[aria-invalid=true] { border-color:var(--bad); border-width:2px; }
 .device { border-top:1px solid var(--line); padding:14px 0; }
 .device:first-child { border-top:0; padding-top:4px; }
 .device-foot { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
+.device-foot select { width:auto; }
+h3 { font-size:16px; margin:16px 0 4px; }
 .grid4 { display:grid; grid-template-columns:minmax(110px, 1.3fr) 1fr 1fr 1fr; gap:8px;
          align-items:start; }
 .grid4 .head { font-size:13px; color:var(--muted); font-weight:600; }

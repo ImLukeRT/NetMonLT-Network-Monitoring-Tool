@@ -89,3 +89,20 @@ Choices made while building v2, and why. Newest phase last.
 - **HEAD is handled in one place** (`HeadAsGet`), not route by route, so routes added later get it too.
 - **The icon is a pulse between two nodes:** the dashboard's accent blue, and its green for "up". Each size
   is drawn separately so that 16x16 stays sharp. The paused icon is still grey with two bars.
+
+## Phase 6: accounts
+
+- **Off until the first account exists,** so nothing changes for somebody using it on their own computer.
+- **Then this computer has to sign in too.** HTTPS needs a web server in front, usually on the same computer,
+  and through one every stranger looks local. An exception for localhost would let them all in.
+- **One gate in front of everything,** which refuses what it does not recognise. Checking in each route would
+  depend on nobody ever forgetting.
+- **Reading from other computers now needs an account.** Before, `--host 0.0.0.0` let anyone on the network read
+  the dashboard. This is the one behaviour that existing users may notice.
+- **Settings and accounts stay limited to this computer,** even for operators. They decide what gets contacted
+  and who gets in.
+- **Accounts have their own database file,** so switching between the demo and real devices keeps them.
+- **`SameSite=Lax`, not `Strict`.** With `Strict`, following a link to the dashboard would look signed out.
+  Reads change nothing, and every change needs the session's token as well.
+- **Length rules, no symbol rules,** following current NIST guidance.
+- **Password hashing settings are the library's defaults,** which follow RFC 9106.

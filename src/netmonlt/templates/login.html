@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ "Your account" if user else "Sign in" }} - NetMonLT</title>
+<link rel="icon" href="data:,">
+<meta name="netmonlt-token" content="{{ token }}">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main>
+  {% if unencrypted %}<div class="notice bad" role="alert">This connection is not encrypted, so others on the
+    network could read your password. Ask whoever runs this copy to set up HTTPS.</div>{% endif %}
+  {% if user %}
+  <p class="small"><a href="/">Back to the dashboard</a></p>
+  <h1>Your account</h1>
+  <p>You are signed in as <strong>{{ user.name }}</strong>.
+    {% if user.is_operator %}You can look and make changes.{% else %}You can look, but not change anything.{% endif %}</p>
+  <p><button type="button" id="sign-out">Sign out</button></p>
+  <form id="password-form" class="card" novalidate>
+    <h2>Change your password</h2>
+    <div class="field"><label for="current">Current password</label>
+      <input type="password" id="current" autocomplete="current-password" aria-describedby="err-current">
+      <p class="error" id="err-current"></p></div>
+    <div class="field"><label for="password">New password (at least 12 characters)</label>
+      <input type="password" id="password" autocomplete="new-password" aria-describedby="err-password">
+      <p class="error" id="err-password"></p></div>
+    <button type="submit" class="primary">Change password</button>
+    <p id="status" role="status"></p>
+  </form>
+  {% else %}
+  <h1>Sign in to NetMonLT</h1>
+  <form id="login-form" class="card" novalidate>
+    <div class="field"><label for="name">Name</label>
+      <input type="text" id="name" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus></div>
+    <div class="field"><label for="password">Password</label>
+      <input type="password" id="password" autocomplete="current-password"></div>
+    <button type="submit" class="primary">Sign in</button>
+    <p class="error" id="status" role="alert"></p>
+  </form>
+  <p class="small muted">Forgotten it? An operator can set a new password in Settings, on the computer running NetMonLT.</p>
+  {% endif %}
+</main>
+<script src="/static/common.js"></script>
+<script src="/static/login.js"></script>
+</body>
+</html>

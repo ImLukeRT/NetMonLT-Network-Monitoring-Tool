@@ -28,9 +28,9 @@
   traps, SNMPv1/v2c or other MIBs, and interface figures are the latest values only (no history
   or charts, and no alerts on them yet).
 - **Data:** history and alerts are never pruned (fine for a demo, not for long-running use).
-- **Security:** no authentication or HTTPS; incident changes are restricted to the local machine
-  (see [INCIDENTS.md](INCIDENTS.md)). In real mode the page lists your device addresses, so keep the
-  default `127.0.0.1` binding.
+- **Security:** login is optional and there is no built-in HTTPS, so use from other computers needs a
+  web server in front (see [ACCOUNTS.md](ACCOUNTS.md)). There is no two-factor login and no record of
+  which person changed an incident.
 - **Alerts:** shown, logged and, if switched on, [sent to Discord or a webhook](ALERTS.md). The number of pings per check (3) and
   of agreeing checks before an alert (3) are fixed; the loss and latency limits can be changed.
 - **Settings page:** SNMP, QoS and simulation profiles are kept but can only be edited in the
@@ -60,4 +60,4 @@
 
 1. Interface history charts and alerts on interface status or error rates.
 2. Alerts and incidents from SNMP, Wi-Fi and QoS signals.
-3. Data retention, and authentication before any non-localhost use.
+3. Data retention, two-factor login and built-in HTTPS.

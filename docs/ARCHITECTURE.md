@@ -96,6 +96,8 @@ src/netmonlt/
   settings.py      the settings form: field-by-field checks, form to inventory and back
   config_file.py   safe rewriting of the YAML file (backup, atomic swap, hand-edit detection)
   security.py      for every request: headers, body limit, rate limit, read-only mode
+  accounts.py      optional accounts: Argon2id passwords, roles, sessions
+  login.py         the gate every request passes, signing in, managing accounts
   access.py        who may change something: this computer, same site, with the page's token
   paths.py         the per-user data folder
   desktop.py       the desktop app: free port, browser, tray icon, pause

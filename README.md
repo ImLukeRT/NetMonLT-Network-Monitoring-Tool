@@ -73,6 +73,7 @@ details. If you prefer a file, copy `config/devices.real.example.yaml` to
 | Guided demo | [DEMO.md](docs/DEMO.md) |
 | Setting it up in the browser | [SETUP.md](docs/SETUP.md) |
 | Messages and new devices | [ALERTS.md](docs/ALERTS.md) |
+| Accounts, and use from other computers | [ACCOUNTS.md](docs/ACCOUNTS.md) |
 | The Windows app | [WINDOWS_APP.md](docs/WINDOWS_APP.md) |
 | A public, read-only demo | [DEPLOY.md](docs/DEPLOY.md) |
 | How it works and where the code is | [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
@@ -88,8 +89,9 @@ details. If you prefer a file, copy `config/devices.real.example.yaml` to
 - **It never scans or discovers.** Only single hosts you list are checked, and in real mode each
   one must be marked `authorized: true`. Ranges, wildcards, multicast and broadcast are refused.
 - **Real monitoring is opt-in.** The default inventory is simulated and touches no network.
-- **It listens on this computer only** (`127.0.0.1`) unless you change it, and incidents can only
-  be changed from this computer, with a per-run token that other websites cannot read.
+- **It answers this computer only** until you add an [account](docs/ACCOUNTS.md), and refuses to start
+  on an open address without one. Accounts have viewer and operator roles, Argon2id passwords and
+  CSRF protection. Changes always need a token that other websites cannot read.
 - **Secrets stay out of files.** SNMPv3 credentials come from environment variables or Windows
   Credential Manager and are never written to a file, the database, the log or an API response. SNMPv1/v2c, MD5 and DES are not supported.
 - **Untrusted text stays text.** Notes and device data are length-limited, stored with
@@ -100,7 +102,7 @@ statement that you do; the program cannot check it.
 
 ## Limitations
 
-- There are no accounts and no HTTPS yet, so keep the default `127.0.0.1` address.
+- There is no built-in HTTPS, so use from other computers needs a web server in front.
 - It has been tested against simulators, loopback `ping` and a software SNMP agent. It has **not**
   been tested against real switches, routers or a real outage.
 - Wi-Fi monitoring is Windows only. History and alerts are never pruned.
@@ -115,7 +117,7 @@ uv run ruff check .
 uv run pytest -q
 ```
 
-1913 automated tests run with lint on Ubuntu and Windows in CI. They never touch a network. The
+1983 automated tests run with lint on Ubuntu and Windows in CI. They never touch a network. The
 browser tests need Node.js, Playwright and Chromium, and are skipped where those are missing.
 
 ## AI-assisted development

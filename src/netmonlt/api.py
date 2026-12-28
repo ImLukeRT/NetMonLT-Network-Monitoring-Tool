@@ -17,7 +17,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from netmonlt import __version__, qos, quality, wifi
 from netmonlt import incidents as inc
-from netmonlt.access import host_name, is_loopback, local_name, refuse_unsafe_change
+from netmonlt.access import (
+    expected_token,
+    host_name,
+    is_loopback,
+    local_name,
+    refuse_unsafe_change,
+    signed_in,
+)
 from netmonlt.collector import run_forever
 from netmonlt.collector import stale_after_s as compute_stale_after_s
 from netmonlt.incident_engine import run_incidents_forever
@@ -193,9 +200,13 @@ def create_app(
     app.add_middleware(HeadAsGet)
 
     def person_access(request: Request, what: str) -> tuple[bool, str | None]:
-        """Whether whoever is asking may change anything here at all."""
+        """Whether whoever is asking may change anything here at all: a signed-in operator, or,
+        when there are no accounts, somebody at this computer."""
         if inventory.read_only:
             return False, "this copy is read-only"
+        if (user := signed_in(request)) is not None:
+            return (True, None) if user.is_operator else (
+                False, "you are signed in as a viewer, so you can look but not change anything")
         if not is_loopback(request.client.host if request.client else None):
             return False, f"{what} are only accepted from the machine running NetMonLT"
         if not local_name(host_name(request)):
@@ -207,11 +218,11 @@ def create_app(
         allowed, reason = person_access(request, "changes")
         if not allowed:
             raise HTTPException(status_code=403, detail=reason)
-        refuse_unsafe_change(request, change_token)
+        refuse_unsafe_change(request, expected_token(request, change_token))
 
     def change_access(request: Request) -> tuple[bool, str | None]:
-        """Whether this request may change incidents, and why not. Changes are accepted only
-        from a loopback client addressed as localhost: the machine running NetMonLT."""
+        """Whether this request may change incidents, and why not. Without accounts, changes are
+        accepted only from a loopback client addressed as localhost."""
         if not incidents_cfg.enabled:
             return False, "incident management is disabled in the inventory"
         if not actions_enabled:
@@ -229,7 +240,7 @@ def create_app(
         allowed, reason = change_access(request)
         if not allowed:
             raise HTTPException(status_code=403, detail=reason)
-        refuse_unsafe_change(request, change_token)
+        refuse_unsafe_change(request, expected_token(request, change_token))
 
     @app.exception_handler(inc.IncidentError)
     async def incident_error(_: Request, exc: inc.IncidentError):
@@ -245,7 +256,9 @@ def create_app(
             (watch is not None or notifier is not None) and person_access(request, "changes")[0])
         response = TEMPLATES.TemplateResponse(
             request, "dashboard.html",
-            {"mode": inventory.mode, "incident_token": change_token if allowed else "",
+            {"mode": inventory.mode,
+             "incident_token": expected_token(request, change_token) if allowed else "",
+             "user": signed_in(request),
              "show_settings": bool(request.scope.get("netmonlt_settings")),
              "public_demo": request.scope.get("netmonlt_demo_minutes")},
         )

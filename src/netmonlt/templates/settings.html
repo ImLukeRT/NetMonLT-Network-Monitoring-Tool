@@ -100,6 +100,27 @@
         <span>Show this computer's own Wi-Fi signal (Windows only)<br>
           <span class="muted small">It never looks for other networks, and hides your network's name.</span></span></label>
     </section>
+    <section class="card" aria-labelledby="h-accounts" id="accounts-card" hidden>
+      <h2 id="h-accounts">People who can sign in</h2>
+      <p class="muted small" id="accounts-help"></p>
+      <div id="accounts"></div>
+      <h3>Add somebody</h3>
+      <div class="row">
+        <div><label for="account-name">Name</label>
+          <input type="text" id="account-name" autocomplete="off" spellcheck="false" maxlength="32" aria-describedby="err-account-name">
+          <p class="error" id="err-account-name"></p></div>
+        <div><label for="account-password">Password (12 or more characters)</label>
+          <input type="password" id="account-password" autocomplete="new-password" aria-describedby="err-account-password">
+          <p class="error" id="err-account-password"></p></div>
+        <div><label for="account-role">They can</label>
+          <select id="account-role" aria-describedby="err-account-role">
+            <option value="operator">Make changes (operator)</option>
+            <option value="viewer">Only look (viewer)</option></select>
+          <p class="error" id="err-account-role"></p></div>
+      </div>
+      <button type="button" id="account-add">Add account</button>
+      <p class="small" id="account-status" role="status"></p>
+    </section>
     <p class="small muted">Saved in <code id="file"></code></p>
 
     <div class="savebar"><div>

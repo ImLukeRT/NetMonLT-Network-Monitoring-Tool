@@ -1,6 +1,7 @@
 """Command line entry point: `netmonlt` or `python -m netmonlt`."""
 
 import argparse
+import getpass
 import logging
 import secrets
 import sqlite3
@@ -10,6 +11,8 @@ from pathlib import Path
 
 import uvicorn
 
+from netmonlt.access import is_loopback
+from netmonlt.accounts import ACCOUNTS_FILE, OPERATOR, ROLES, AccountError, Accounts
 from netmonlt.api import create_app
 from netmonlt.inventory import Inventory, InventoryError, load_inventory
 from netmonlt.neighbours import SimulatedNeighbours, SystemNeighbours
@@ -183,6 +186,80 @@ def _announce(inventory: Inventory) -> None:
               "sent." if real else "Simulated new-device alerts are ON.")
 
 
+def manage_accounts(args: argparse.Namespace, path: Path) -> int:
+    """--add-user, --remove-user and --list-users: for a server, or a forgotten password."""
+    try:
+        accounts = Accounts(path)
+    except (OSError, sqlite3.Error) as exc:
+        print(f"error: cannot open {path}: {exc}", file=sys.stderr)
+        return 2
+    try:
+        if args.add_user:
+            found = accounts.find(args.add_user)
+            password = _ask_password()
+            if found is None:
+                accounts.create(args.add_user, password, args.role or OPERATOR)
+                print(f"Added {args.add_user}. Everybody now has to sign in.")
+            else:
+                accounts.set_password(found["id"], password)
+                if args.role:
+                    accounts.set_role(found["id"], args.role)
+                print(f"Changed the password of {found['name']}, who is signed out everywhere.")
+        elif args.remove_user:
+            found = accounts.find(args.remove_user)
+            if found is None:
+                raise AccountError(f"there is no account called {args.remove_user}")
+            accounts.remove(found["id"])
+            print(f"Removed {found['name']}." + (
+                "" if accounts.any() else " There are no accounts left, so NetMonLT will only "
+                                          "answer this computer."))
+        else:
+            for account in accounts.list():
+                print(f"{account['name']}  ({account['role']})")
+            if not accounts.any():
+                print("There are no accounts, so NetMonLT only answers this computer.")
+        return 0
+    except AccountError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    finally:
+        accounts.close()
+
+
+def _ask_password() -> str:
+    """Typed twice without being shown, or one line of input when there is no keyboard. Never an
+    option on the command line, where other programs and the shell's history could see it."""
+    if not sys.stdin.isatty():
+        return sys.stdin.readline().rstrip("\r\n")
+    first = getpass.getpass("New password: ")
+    if first != getpass.getpass("The same again: "):
+        raise AccountError("the two passwords were not the same")
+    return first
+
+
+def _open_accounts(folder: Path) -> Accounts:
+    try:
+        return Accounts(folder / ACCOUNTS_FILE)
+    except (OSError, sqlite3.Error) as exc:
+        raise StartupError(f"cannot open database {folder / ACCOUNTS_FILE}: {exc}") from None
+
+
+def _refuse_open_door(host: str, accounts: Accounts) -> bool:
+    """Whether starting would offer NetMonLT to other computers with nothing to stop them."""
+    if host == "localhost" or is_loopback(host) or accounts.any():
+        return False
+    print(f"error: --host {host} would let other computers reach NetMonLT, and it has no accounts "
+          "yet. Add one first, with the same options and --add-user NAME.", file=sys.stderr)
+    return True
+
+
+def _warn_unencrypted(host: str) -> None:
+    if host != "localhost" and not is_loopback(host):
+        print("warning: other computers can now reach NetMonLT. It does not encrypt connections "
+              "itself, so put it behind HTTPS (see docs/ACCOUNTS.md) before anyone signs in from "
+              "elsewhere.", file=sys.stderr)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="netmonlt", description="Lightweight network monitor")
     parser.add_argument("--app", action="store_true",
@@ -192,8 +269,16 @@ def main(argv: list[str] | None = None) -> int:
                         help="the simulated demo for a public website: read-only, rate limited, "
                              "nothing stored, real monitoring impossible")
     parser.add_argument("--trusted-proxies", metavar="ADDRESSES", default=None,
-                        help="with --public-demo: the addresses or networks of your own reverse "
-                             "proxy, so visitors are told apart by the address it reports")
+                        help="the addresses or networks of your own reverse proxy, so visitors "
+                             "are told apart by the address it reports")
+    parser.add_argument("--add-user", metavar="NAME",
+                        help="add an account, or set a new password for one, then exit. Once there "
+                             "is an account, everybody has to sign in")
+    parser.add_argument("--role", choices=ROLES,
+                        help="with --add-user: operator (default) may make changes, viewer may "
+                             "only look")
+    parser.add_argument("--remove-user", metavar="NAME", help="remove an account, then exit")
+    parser.add_argument("--list-users", action="store_true", help="list the accounts, then exit")
     parser.add_argument("--no-browser", action="store_true",
                         help="with --app: do not open the browser")
     parser.add_argument("--settings", action="store_true",
@@ -213,8 +298,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.public_demo and (args.app or args.settings or args.inventory or args.db):
         parser.error("--public-demo always runs the built-in demo, so it cannot be combined with "
                      "--app, --settings, --inventory or --db")
-    if args.trusted_proxies and not args.public_demo:
-        parser.error("--trusted-proxies only applies to --public-demo")
+    managing = [bool(args.add_user), bool(args.remove_user), args.list_users]
+    if sum(managing) > 1 or (args.public_demo and any(managing)):
+        parser.error("use one of --add-user, --remove-user and --list-users at a time, and not "
+                     "with --public-demo")
+    if args.role and not args.add_user:
+        parser.error("--role only applies to --add-user")
+    if any(managing):
+        folder = user_data_dir() if args.app else (args.db or DEFAULT_DB).parent
+        return manage_accounts(args, folder / ACCOUNTS_FILE)
 
     logging.basicConfig(
         level=logging.INFO,
@@ -234,6 +326,11 @@ def main(argv: list[str] | None = None) -> int:
                     timeout_keep_alive=10)
         return 0
     builder = Builder(prepare, open_monitor)
+    # Only a proxy on this computer (uvicorn's default), or one that is named, may say who a
+    # visitor really is.
+    serving = {"host": args.host, "port": args.port, "log_level": "warning"}
+    if args.trusted_proxies:
+        serving["forwarded_allow_ips"] = args.trusted_proxies
     if args.app:
         folder = user_data_dir()
         lock = OnlyCopy(folder)
@@ -248,12 +345,20 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: cannot use {folder}: {exc}", file=sys.stderr)
             return 2
         try:
+            accounts = _open_accounts(folder)
+            if _refuse_open_door(args.host, accounts):
+                return 2
             lock.announce(args.port)
             runtime = Runtime(AppSource(folder), builder, token)
             on_ready = None if args.no_browser else (lambda: webbrowser.open(url))
-            web = create_webapp(runtime, settings=True, on_ready=on_ready)
+            web = create_webapp(runtime, settings=True, on_ready=on_ready,
+                                accounts=accounts)
             print(f"NetMonLT is starting. Open {url} (your files: {folder})")
-            uvicorn.run(web, host=args.host, port=args.port, log_level="warning")
+            _warn_unencrypted(args.host)
+            uvicorn.run(web, **serving)
+        except StartupError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
         finally:
             lock.release()
         return 0
@@ -273,15 +378,20 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     db_path = args.db or (DEFAULT_REAL_DB if inventory.mode == "real" else DEFAULT_DB)
     try:
-        app, db = open_monitor(inventory, prepare(inventory), db_path, token)
+        parts = prepare(inventory)
+        accounts = _open_accounts(db_path.parent)
+        if _refuse_open_door(args.host, accounts):
+            return 2
+        app, db = open_monitor(inventory, parts, db_path, token)
     except StartupError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     runtime = Runtime(FixedSource(path, db_path), builder, token, running=(app, db, inventory))
-    web = create_webapp(runtime, settings=args.settings)
+    web = create_webapp(runtime, settings=args.settings, accounts=accounts)
     _announce(inventory)
     print(f"NetMonLT ({inventory.mode} mode, {len(inventory.devices)} devices): {url}")
-    uvicorn.run(web, host=args.host, port=args.port, log_level="warning")
+    _warn_unencrypted(args.host)
+    uvicorn.run(web, **serving)
     return 0
 
 

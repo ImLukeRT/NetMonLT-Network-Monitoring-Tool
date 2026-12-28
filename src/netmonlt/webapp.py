@@ -20,7 +20,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from netmonlt import __version__, secret_store
-from netmonlt.access import is_local_request, refuse_unsafe_change
+from netmonlt.access import (
+    expected_token,
+    is_local_request,
+    refuse_unsafe_change,
+    signed_in,
+)
+from netmonlt.accounts import Accounts
 from netmonlt.config_file import (
     ChangedError,
     ConfigFileError,
@@ -28,6 +34,7 @@ from netmonlt.config_file import (
     empty_real_inventory,
 )
 from netmonlt.inventory import InventoryError
+from netmonlt.login import LoginGate, account_routes, login_routes
 from netmonlt.notify import LABELS, SECRET_NAMES
 from netmonlt.runtime import DEMO, REAL, Runtime, StartupError
 from netmonlt.secret_store import MAX_SECRET_LENGTH, SecretStoreError
@@ -70,7 +77,10 @@ class _Monitor:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         app: ASGIApp | None = self._runtime.app
         if app is not None:
-            scope["netmonlt_settings"] = self._settings and is_local_request(Request(scope))
+            request = Request(scope)
+            user = signed_in(request)
+            scope["netmonlt_settings"] = (self._settings and is_local_request(request)
+                                          and (user is None or user.is_operator))
             scope["netmonlt_paused"] = self._runtime.paused
             scope["netmonlt_demo_minutes"] = self._demo_minutes
             await app(scope, receive, send)
@@ -89,10 +99,12 @@ class _Monitor:
 
 def create_webapp(
     runtime: Runtime, *, settings: bool = False, on_ready: Callable[[], None] | None = None,
-    public_demo_minutes: int | None = None,
+    public_demo_minutes: int | None = None, accounts: Accounts | None = None,
 ) -> FastAPI:
     """Wrap a runtime. `settings` adds the setup and settings pages; `on_ready` is called once,
     just after the server starts listening (the app uses it to open the browser).
+
+    `accounts` is who may sign in. Without any, only this computer is answered (see login.py).
 
     `public_demo_minutes` makes it safe to show to strangers: nothing can be changed, visitors are
     rate limited, and the demo starts afresh that often (which also bounds its memory).
@@ -139,10 +151,16 @@ def create_webapp(
         """How a second copy recognises that this port already belongs to NetMonLT."""
         return {"app": "NetMonLT", "version": __version__}
 
+    if accounts is not None:
+        web.include_router(login_routes(accounts, TEMPLATES))
     if settings:
-        _add_settings(web, runtime)
+        _add_settings(web, runtime, accounts is not None)
+        if accounts is not None:
+            web.include_router(account_routes(accounts, runtime.token))
     web.mount("/", _Monitor(runtime, settings, public_demo_minutes))
     # The last one added is the outermost, so every answer, refusals included, gets the headers.
+    if not public:
+        web.add_middleware(LoginGate, accounts=accounts)
     web.add_middleware(HeadAsGet)
     web.add_middleware(BodyLimit)
     if public:
@@ -152,19 +170,20 @@ def create_webapp(
     return web
 
 
-def _add_settings(web: FastAPI, runtime: Runtime) -> None:
+def _add_settings(web: FastAPI, runtime: Runtime, has_accounts: bool) -> None:
     def require_local(request: Request) -> None:
         if not is_local_request(request):
             raise HTTPException(403, LOCAL_ONLY)
 
     def require_change(request: Request) -> None:
         require_local(request)
-        refuse_unsafe_change(request, runtime.token)
+        refuse_unsafe_change(request, expected_token(request, runtime.token))
 
     def page(request: Request, name: str, **context) -> HTMLResponse:
         if not is_local_request(request):
             return HTMLResponse(f"<!doctype html><title>NetMonLT</title><p>{LOCAL_ONLY}</p>", 403)
-        response = TEMPLATES.TemplateResponse(request, name, {"token": runtime.token, **context})
+        response = TEMPLATES.TemplateResponse(request, name, {
+            "token": expected_token(request, runtime.token), **context})
         response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -225,7 +244,7 @@ def _add_settings(web: FastAPI, runtime: Runtime) -> None:
     def read_settings():
         """The current settings, as the form shows them."""
         base = {"can_choose": runtime.source.can_choose, "choice": runtime.source.choice,
-                "monitoring": runtime.app is not None}
+                "monitoring": runtime.app is not None, "accounts": has_accounts}
         if runtime.source.config is None:
             return {**base, "editable": False, "reason": (
                 "You are looking at the demo, whose settings are fixed."

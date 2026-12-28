@@ -127,6 +127,66 @@ function showProblem(problem) {
   $("problem").textContent = problem ? "Monitoring is not running. " + problem : "";
 }
 
+// ---- accounts: each change is made at once, apart from the Save button
+async function accountCall(method, path, body, done) {
+  for (const f of ["name", "password", "role"]) $("err-account-" + f).textContent = "";
+  $("account-status").textContent = "";
+  try {
+    const { ok, status, body: answer } = await send(method, "/api/accounts" + path, body);
+    if (ok) { done(answer); return; }
+    if (status === 401) { location.href = "/login"; return; }
+    ((method === "POST" && $("err-account-" + answer.field)) || $("account-status")).textContent = answer.detail;
+  } catch (e) { $("account-status").textContent = e.message; }
+}
+
+function accountRow(account, you, count) {
+  const role = el("select", { "aria-label": "What " + account.name + " can do" },
+    el("option", { value: "operator" }, "Look and make changes"), el("option", { value: "viewer" }, "Only look"));
+  role.value = account.role;
+  role.addEventListener("change", () => accountCall("PUT", "/" + account.id, { role: role.value }, () => {})
+    .then(loadAccounts));
+  const remove = el("button", { type: "button", class: "quiet", "aria-label": "Remove account " + account.name }, "Remove");
+  let sure = false;
+  remove.addEventListener("click", () => {
+    if (!sure) {
+      sure = true;
+      remove.textContent = count === 1 ? "Really remove? Nobody will need to sign in" : "Really remove?";
+      return;
+    }
+    accountCall("DELETE", "/" + account.id, {}, () => {
+      if (account.id === you) location.href = "/"; else loadAccounts();
+    });
+  });
+  return el("div", { class: "device device-foot" },
+            el("span", {}, account.name + (account.id === you ? " (you)" : "")), role, remove);
+}
+
+async function loadAccounts() {
+  const response = await fetch("/api/accounts", { cache: "no-store" });
+  $("accounts-card").hidden = !response.ok;
+  if (!response.ok) return;
+  const { accounts, you } = await response.json();
+  $("accounts-help").textContent = accounts.length
+    ? "Everybody has to sign in, on this computer too. Accounts can only be changed on this computer."
+    : "Nobody has to sign in, because NetMonLT only answers this computer. Add an account to require a "
+      + "password. You will then be asked to sign in, so keep the password safe.";
+  $("accounts").replaceChildren(...accounts.map((a) => accountRow(a, you, accounts.length)));
+}
+
+$("account-add").addEventListener("click", () => {
+  accountCall("POST", "", { name: $("account-name").value, password: $("account-password").value,
+                            role: $("account-role").value }, (answer) => {
+    if (answer.sign_in) { location.href = "/login"; return; }
+    $("account-name").value = $("account-password").value = "";
+    $("account-status").textContent = "Added.";
+    loadAccounts();
+  });
+});
+// Enter in these boxes adds the account instead of saving the whole page
+for (const id of ["account-name", "account-password"]) {
+  $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("account-add").click(); } });
+}
+
 // ---- errors
 function clearErrors() {
   for (const p of document.querySelectorAll("#form .error")) p.textContent = "";
@@ -246,6 +306,7 @@ async function load() {
   drawQuality(data.quality);
   drawDevices();
   if (data.monitoring) $("save").textContent = "Save";
+  if (data.accounts) loadAccounts();
   $("form").hidden = false;
 }
 load();

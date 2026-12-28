@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [All documentation](README.md)
 
-Every `GET` is read-only, and `HEAD` works wherever `GET` does. Changes are `POST` or `PUT` and are accepted only from this computer, with the page's token; interactive documentation is at `/docs`.
+Every `GET` is read-only, and `HEAD` works wherever `GET` does. Changes are `POST`, `PUT` or `DELETE` and need the page's token: without accounts they are accepted only from this computer, with [accounts](ACCOUNTS.md) only from a signed-in operator. With accounts, everything except `/healthz`, `/api/session` and signing in answers 401 until you sign in; interactive documentation is at `/docs`.
 
 | Endpoint | Returns |
 |---|---|
@@ -28,6 +28,9 @@ Every `GET` is read-only, and `HEAD` works wherever `GET` does. Changes are `POS
 | `POST /api/notifications/test` | `{"channel": "discord"}` or `"webhook"`: send one test message now. Local only, with the page's token; at most a few a minute. |
 | `GET /api/new-devices` | `{"enabled": false}`, or the devices noticed, with masked addresses, `private_mac`, `state` (`new`, `known`, `approved`, `ignored`) and `counts`. |
 | `POST /api/new-devices/{id}/decision` | `{"decision": "approve"}`, `"ignore"` or `"undo"`. Local only, with the page's token. |
+| `GET /api/session` | `{"login_required": true, "user": {"name": ..., "role": ...}}`, or `user` `null`. |
+| `POST /api/login`, `POST /api/logout`, `POST /api/account/password` | Sign in (`name`, `password`), sign out, change your own password (`current`, `new`). 401 for a wrong name or password, 429 with `Retry-After` after too many attempts. |
+| `GET` and `POST /api/accounts`, `PUT` and `DELETE /api/accounts/{id}` | With the settings page only, on this computer only, for operators: list, add, change (`role`, `password`) and remove accounts. No answer contains a password or its hash. |
 | `GET /healthz` | `{"ok": true}` |
 | `POST /api/setup` | With `--app` only: `{"choice": "demo"}` or `{"choice": "real"}`. |
 | `PUT /api/settings/secret` | With the settings page only: keep one SNMPv3 secret or webhook address in the system's protected store. Only names the device file uses are accepted, and the value is never sent back. |

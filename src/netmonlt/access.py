@@ -1,8 +1,9 @@
 """Who is asking, and may they change something?
 
 Every request that changes anything passes `refuse_unsafe_change`: the body must be JSON (a
-cross-site HTML form cannot send that), any Origin must be local, and the request must carry the
-random token that only a page served to this computer contains. Whether the caller is allowed at
+cross-site HTML form cannot send that), any Origin must be this site, and the request must carry a
+random token found only in a page served to that person: the session's own when signed in, else the
+one given only to this computer. Whether the caller is allowed at
 all (this computer, or a signed-in operator) is decided by the feature being changed.
 """
 
@@ -14,6 +15,7 @@ from fastapi import HTTPException, Request
 
 LOOPBACK_NAMES = {"localhost"}
 TOKEN_HEADER = "x-netmonlt-token"
+USER_KEY = "netmonlt_user"  # where login.py leaves the signed-in user in the request's scope
 
 
 def is_loopback(host: str | None) -> bool:
@@ -47,6 +49,24 @@ def is_local_request(request: Request) -> bool:
     return is_loopback(client) and local_name(host_name(request))
 
 
+def signed_in(request: Request):
+    """The signed-in accounts.User, or None. Only the login gate can set it."""
+    return request.scope.get(USER_KEY)
+
+
+def expected_token(request: Request, fallback: str) -> str:
+    """The token this request must carry to change anything."""
+    user = signed_in(request)
+    return user.csrf if user is not None else fallback
+
+
+def _same_origin(origin: str, request: Request) -> bool:
+    try:
+        return urlsplit(origin).netloc.lower() == request.headers.get("host", "").lower() != ""
+    except ValueError:
+        return False
+
+
 def _origin_name(origin: str) -> str | None:
     try:
         return urlsplit(origin).hostname
@@ -57,11 +77,13 @@ def _origin_name(origin: str) -> str | None:
 def refuse_unsafe_change(request: Request, token: str) -> None:
     """Raise unless this is a same-site JSON request carrying `token`."""
     origin = request.headers.get("origin")
-    if origin is not None and not local_name(_origin_name(origin)):
+    ours = (_same_origin(origin or "", request) if signed_in(request) is not None
+            else local_name(_origin_name(origin or "")))
+    if origin is not None and not ours:
         raise HTTPException(status_code=403, detail="cross-site request refused")
     content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
     if content_type != "application/json":
         raise HTTPException(status_code=415, detail="send Content-Type: application/json")
     given = request.headers.get(TOKEN_HEADER, "")
-    if not hmac.compare_digest(given.encode(), token.encode()):
+    if not token or not hmac.compare_digest(given.encode(), token.encode()):
         raise HTTPException(status_code=403, detail="missing or invalid change token")

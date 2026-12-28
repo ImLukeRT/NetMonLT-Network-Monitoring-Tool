@@ -9,8 +9,8 @@ Where the work is, so anyone (or a later session) can pick it up.
 | 3. Windows app | Done |
 | 4. Live demo (read-only) | Done (not deployed) |
 | 5. Alerts by webhook, new-device alerts | Done |
-| 6. Login and roles | Next |
-| 7. Security checks | Not started |
+| 6. Login and roles | Done |
+| 7. Security checks | Next |
 | 8. Teach me | Not started |
 | FINISH: clean clone, screenshots, pull request summary | Not started |
 | Queued after FINISH: independent audit (docs/AUDIT.md) and fixes | Not started |
@@ -53,3 +53,6 @@ Where the work is, so anyone (or a later session) can pick it up.
 - **Phase 5.** `webhook.py` (one safe HTTPS post), `notify.py` (queue and retries), `neighbours.py` (ARP
   table), `docs/ALERTS.md`. Found and fixed an older bug on the way: after a device was removed, SQLite
   reused its alert numbers, so the next real outage could raise no incident (`tests/test_alert_ids.py`).
+- **Between phases, as asked.** HEAD works wherever GET does; new app icon.
+- **Phase 6.** `accounts.py`, `login.py` (the gate), `docs/ACCOUNTS.md`. Without accounts only this computer is
+  answered, and `--host` on an open address is refused. With accounts everybody signs in.

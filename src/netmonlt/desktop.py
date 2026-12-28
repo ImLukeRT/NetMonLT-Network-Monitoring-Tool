@@ -11,6 +11,7 @@ import logging
 import logging.handlers
 import secrets
 import socket
+import sqlite3
 import sys
 import threading
 import time
@@ -21,6 +22,7 @@ from pathlib import Path
 import uvicorn
 
 from netmonlt.__main__ import open_monitor, prepare
+from netmonlt.accounts import ACCOUNTS_FILE, Accounts
 from netmonlt.only_copy import OnlyCopy
 from netmonlt.paths import user_data_dir
 from netmonlt.runtime import AppSource, Builder, Runtime
@@ -57,13 +59,13 @@ class Service:
     """The web server and the monitor, running in a background thread."""
 
     def __init__(self, runtime: Runtime, sock: socket.socket,
-                 on_ready: Callable[[], None] | None = None):
+                 on_ready: Callable[[], None] | None = None, accounts: Accounts | None = None):
         self.runtime = runtime
         self.port: int = sock.getsockname()[1]
         self._sock = sock
         self._loop: asyncio.AbstractEventLoop | None = None
         self._server = uvicorn.Server(uvicorn.Config(
-            create_webapp(runtime, settings=True, on_ready=on_ready),
+            create_webapp(runtime, settings=True, on_ready=on_ready, accounts=accounts),
             log_config=None,  # a windowed app has no console for uvicorn's own log setup
             log_level="warning", timeout_graceful_shutdown=3))
         self._thread = threading.Thread(target=self._run, name="netmonlt-server", daemon=True)
@@ -204,7 +206,8 @@ def main(argv: list[str] | None = None) -> int:
         sock = claim_port(args.port)
         runtime = Runtime(AppSource(folder), Builder(prepare, open_monitor),
                           secrets.token_urlsafe(32))
-        service = Service(runtime, sock)
+        accounts = Accounts(folder / ACCOUNTS_FILE)
+        service = Service(runtime, sock, accounts=accounts)
         if not service.start():
             tell(f"NetMonLT could not start. Details are in {folder / 'logs' / 'netmonlt.log'}.")
             return 1
@@ -220,7 +223,7 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             service.stop()
         return 0
-    except OSError as exc:
+    except (OSError, sqlite3.Error) as exc:
         tell(f"NetMonLT could not start: {exc}")
         return 1
     finally:
