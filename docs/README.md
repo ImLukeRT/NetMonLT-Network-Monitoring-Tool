@@ -13,6 +13,7 @@
 - [PULL_REQUEST.md](PULL_REQUEST.md): what version 2 changes, and what is not finished or not tested
 - [LEARN.md](LEARN.md): every module in plain English, interview questions, and features to build
 - [THREAT_MODEL.md](THREAT_MODEL.md): what could go wrong, what stops it, and what is left
+- [AUDIT.md](AUDIT.md): faults found when version 2 was reviewed, and what was done about each
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the parts fit together, and where the code is
 - [LIMITATIONS.md](LIMITATIONS.md): what it does not do
 
