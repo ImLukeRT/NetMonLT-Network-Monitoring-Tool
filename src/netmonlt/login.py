@@ -22,6 +22,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from netmonlt.access import (
     USER_KEY,
+    RecordId,
     expected_token,
     is_local_request,
     refuse_unsafe_change,
@@ -255,7 +256,7 @@ def account_routes(accounts: Accounts, fallback_token: str) -> APIRouter:
         return {"ok": True, "id": ident, "sign_in": signed_in(request) is None}
 
     @router.put("/{account_id}")
-    async def change(request: Request, account_id: int, body: ChangeAccountBody):
+    async def change(request: Request, account_id: RecordId, body: ChangeAccountBody):
         guard(request)
         try:
             await asyncio.to_thread(accounts.change, account_id, password=body.password,
@@ -265,7 +266,7 @@ def account_routes(accounts: Accounts, fallback_token: str) -> APIRouter:
         return {"ok": True}
 
     @router.delete("/{account_id}")
-    def remove(request: Request, account_id: int):
+    def remove(request: Request, account_id: RecordId):
         guard(request)
         try:
             accounts.remove(account_id)

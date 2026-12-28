@@ -24,6 +24,7 @@ from netmonlt.access import (
     expected_token,
     is_local_request,
     refuse_unsafe_change,
+    say_what_is_invalid,
     signed_in,
 )
 from netmonlt.accounts import Accounts
@@ -148,11 +149,7 @@ def create_webapp(
                   telemetry=NO_TELEMETRY)
     web.mount("/static", StaticFiles(directory=str(_HERE / "static")), name="static")
 
-    @web.exception_handler(RequestValidationError)
-    async def invalid(_: Request, exc: RequestValidationError):
-        """Say what is wrong, but never repeat the value: it may be a password."""
-        return JSONResponse({"detail": [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]}
-                                        for e in exc.errors()]}, 422)
+    web.add_exception_handler(RequestValidationError, say_what_is_invalid)
 
     @web.get("/api/app", include_in_schema=False)
     def identity():

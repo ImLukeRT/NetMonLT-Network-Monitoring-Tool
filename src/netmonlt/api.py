@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, ConfigDict, Field
@@ -18,11 +19,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from netmonlt import __version__, qos, quality, wifi
 from netmonlt import incidents as inc
 from netmonlt.access import (
+    RecordId,
     expected_token,
     host_name,
     is_loopback,
     local_name,
     refuse_unsafe_change,
+    say_what_is_invalid,
     signed_in,
 )
 from netmonlt.collector import run_forever
@@ -199,6 +202,7 @@ def create_app(
                   telemetry=NO_TELEMETRY)
     app.state.incident_token = change_token
     app.add_middleware(HeadAsGet)
+    app.add_exception_handler(RequestValidationError, say_what_is_invalid)
 
     def person_access(request: Request, what: str) -> tuple[bool, str | None]:
         """Whether whoever is asking may change anything here at all: a signed-in operator, or,
@@ -741,7 +745,7 @@ def create_app(
                                      "import_candidates": db.import_candidate_count()}}
 
     @app.get("/api/incidents/{incident_id}")
-    def incident_detail(request: Request, incident_id: int):
+    def incident_detail(request: Request, incident_id: RecordId):
         """One incident with its full timeline, monitoring evidence and write-up (observed
         evidence, operator-entered fields and, in simulated mode, a labelled fictional example)."""
         found = require_incident(incident_id)
@@ -752,7 +756,7 @@ def create_app(
                 "report": report, "markdown": inc.render_markdown(report)}
 
     @app.get("/api/incidents/{incident_id}/report")
-    def incident_report(incident_id: int, format: Literal["json", "markdown"] = "markdown"):
+    def incident_report(incident_id: RecordId, format: Literal["json", "markdown"] = "markdown"):
         """The write-up on its own, as Markdown (for copying into a report) or JSON."""
         found = require_incident(incident_id)
         report, _ = build_incident_report(found, clock())
@@ -766,7 +770,7 @@ def create_app(
                 **(extra or {})}
 
     @app.post("/api/incidents/{incident_id}/acknowledge", dependencies=[Depends(require_change)])
-    def acknowledge(request: Request, incident_id: int, body: AckBody):
+    def acknowledge(request: Request, incident_id: RecordId, body: AckBody):
         """Record that a person has seen this incident. Does not change monitoring state and does
         not resolve it. In simulation mode only, it also stores the example documentation (once);
         and only if the inventory enables automatic resolution may a recovered, documented
@@ -784,7 +788,7 @@ def create_app(
 
     @app.post("/api/incidents/{incident_id}/auto-documentation",
               dependencies=[Depends(require_change)])
-    def generate_auto_documentation(incident_id: int, body: AutoDocBody):
+    def generate_auto_documentation(incident_id: RecordId, body: AutoDocBody):
         """Simulation only: generate the example documentation for a simulated incident (for one
         acknowledged before this existed, or with the feature off at the time). Idempotent: if it
         already exists nothing changes. Never touches operator notes or write-ups."""
@@ -800,13 +804,13 @@ def create_app(
                                      "auto_resolved": incident_id in resolved})
 
     @app.post("/api/incidents/{incident_id}/notes", dependencies=[Depends(require_change)])
-    def add_note(request: Request, incident_id: int, body: NoteBody):
+    def add_note(request: Request, incident_id: RecordId, body: NoteBody):
         """Add an investigation note (kept for good; notes are never edited or deleted)."""
         event = db.add_incident_note(incident_id, who(request, body), body.text, clock())
         return changed(incident_id, {"event_id": event.id})
 
     @app.put("/api/incidents/{incident_id}/report", dependencies=[Depends(require_change)])
-    def update_report(request: Request, incident_id: int, body: ReportBody):
+    def update_report(request: Request, incident_id: RecordId, body: ReportBody):
         """Edit the operator-entered write-up fields. Every change is appended to the audit
         trail with its new value, so earlier wording is never lost."""
         updates = body.model_dump(exclude_unset=True, exclude={"actor"})
@@ -816,7 +820,7 @@ def create_app(
         return changed(incident_id)
 
     @app.post("/api/incidents/{incident_id}/resolve", dependencies=[Depends(require_change)])
-    def resolve(request: Request, incident_id: int, body: ResolveBody):
+    def resolve(request: Request, incident_id: RecordId, body: ResolveBody):
         """Close an incident. Needs a written resolution summary, and only works once monitoring
         has confirmed recovery. Monitoring evidence is left exactly as it is."""
         updates = body.model_dump(exclude_unset=True, exclude={"actor", "resolution_summary",
@@ -827,7 +831,7 @@ def create_app(
         return changed(incident_id)
 
     @app.post("/api/incidents/{incident_id}/reopen", dependencies=[Depends(require_change)])
-    def reopen(request: Request, incident_id: int, body: ReopenBody):
+    def reopen(request: Request, incident_id: RecordId, body: ReopenBody):
         """Reopen a resolved incident, with a reason. Its history stays."""
         db.reopen_incident(incident_id, who(request, body), body.reason, clock())
         return changed(incident_id)
@@ -970,7 +974,7 @@ def create_app(
         }
 
     @app.post("/api/new-devices/{device_id}/decision", dependencies=[Depends(require_person)])
-    def decide_new_device(device_id: int, body: DecisionBody):
+    def decide_new_device(device_id: RecordId, body: DecisionBody):
         """Approve (it belongs), ignore (stop showing it), or undo either. This only records the
         decision: it does not block, contact or start monitoring the device."""
         state = {"approve": "approved", "ignore": "ignored", "undo": "new"}[body.decision]

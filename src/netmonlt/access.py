@@ -9,12 +9,17 @@ all (this computer, or a signed-in operator) is decided by the feature being cha
 
 import hmac
 import ipaddress
+from typing import Annotated
 from urllib.parse import urlsplit
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Path, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 LOOPBACK_NAMES = {"localhost"}
 TOKEN_HEADER = "x-netmonlt-token"  # noqa: S105 - the name of a header
+# The number of a stored thing, in an address. SQLite cannot even look for a larger one.
+RecordId = Annotated[int, Path(ge=-(2**63), le=2**63 - 1)]
 USER_KEY = "netmonlt_user"  # where login.py leaves the signed-in user in the request's scope
 
 
@@ -87,3 +92,9 @@ def refuse_unsafe_change(request: Request, token: str) -> None:
     given = request.headers.get(TOKEN_HEADER, "")
     if not token or not hmac.compare_digest(given.encode(), token.encode()):
         raise HTTPException(status_code=403, detail="missing or invalid change token")
+
+
+async def say_what_is_invalid(_: Request, exc: RequestValidationError) -> JSONResponse:
+    """Say what is wrong, but never repeat the value: it may be a password, or unprintable."""
+    return JSONResponse({"detail": [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]}
+                                    for e in exc.errors()]}, 422)

@@ -12,7 +12,7 @@ Line numbers are from commit `910fa6b`, the version that was audited.
 | 2 | Medium | Pausing while a message is being sent stops all later messages | Fixed |
 | 3 | Medium | A refused account change still changes the password | Fixed |
 | 4 | Medium | An old kind of private address passes the webhook check | Fixed |
-| 5 | Medium | Very large numbers and broken text cause a server error | Open |
+| 5 | Medium | Very large numbers and broken text cause a server error | Fixed |
 | 6 | Medium | Accounts cannot be managed while the demo is in use | Open |
 | 7 | Medium | No test noticed when three protections were removed | Open |
 | 8 | Low | Several pages still said that there are no accounts | Open |
@@ -72,6 +72,8 @@ fails in a situation that can really happen. **Low** means that little harm is p
   sent, which fails for broken Unicode. Nothing was damaged or shown, but each request wrote an error report to the
   log. In the public demo, anybody can send the first kind.
 - **Reproduce:** open `/api/incidents/99999999999999999999`, or add the note `"\ud800"` through the API.
+- **Fix:** numbers are checked before they are used, and both halves of the program share one handler that never repeats
+  what was sent. Tests: `test_hostile_values.py`, which also sends odd values to every parameter of every page that reads.
 
 ### 6. Accounts cannot be managed while the demo is in use (Medium)
 
