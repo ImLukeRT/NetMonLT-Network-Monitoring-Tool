@@ -43,9 +43,8 @@
 - **Incidents:** only ICMP up/down/degraded alerts create incidents (SNMP, Wi-Fi and QoS do not).
   Alerts from before you upgraded become incidents only if you import them, and an imported
   incident is reconstructed afterwards, so its timeline cannot show who looked at it at the time.
-  Imported incidents are not joined to live ones, even within the window. There are no user accounts: the
-  "actor" is a self-declared label and anyone using the local machine's browser can act. Changes
-  are local-only by design, so a remote team cannot acknowledge from their own machines. Evidence
+  Imported incidents are not joined to live ones, even within the window. Without [accounts](ACCOUNTS.md),
+  changes are possible only on this computer and the "actor" is whatever name was typed. Evidence
   is counted from stored checks, so it is only as complete as those (a check that could not run is
   not counted). Incidents are never deleted or pruned. This has been tested with automated
   tests and a browser against the simulator, **not** against real devices or a real outage.

@@ -63,3 +63,5 @@ def test_the_readme_states_the_real_number_of_tests(request):
     stated = re.search(r"^(\d+) automated tests", (REPO_ROOT / "README.md").read_text(
         encoding="utf-8"), flags=re.M)
     assert int(stated.group(1)) == len(request.session.items)
+    summary = (REPO_ROOT / "docs/PULL_REQUEST.md").read_text(encoding="utf-8")
+    assert f"- {stated.group(1)} automated tests" in summary

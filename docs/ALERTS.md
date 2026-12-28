@@ -88,6 +88,8 @@ Everything met in the first 15 minutes counts as already belonging. After that, 
 is marked **New**, and you can **Approve** or **Ignore** it. That only records your decision. It does not
 block the device, contact it or start monitoring it.
 
+![The new devices panel with simulated devices and partly hidden addresses](images/new-devices.png)
+
 Be aware of what this cannot do:
 
 - **It does not see everything.** A device this computer never talks to does not appear. Someone could be

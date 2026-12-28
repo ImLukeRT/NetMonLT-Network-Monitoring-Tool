@@ -14,6 +14,8 @@ file to edit and no `--inventory` to pass. The first page asks one question:
 - **Add my devices:** opens Settings, where you list each device. Nothing is contacted until you
   save, and only the devices you listed are ever contacted.
 
+![The first page: try the demo, or add my devices](images/setup.png)
+
 You can switch between the two later. They have separate databases, so simulated and real history
 are never mixed.
 
