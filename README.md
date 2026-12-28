@@ -122,7 +122,7 @@ uv run ruff check .
 uv run pytest -q
 ```
 
-2005 automated tests run with lint on Ubuntu and Windows in CI. They never touch a network. The
+2006 automated tests run with lint on Ubuntu and Windows in CI. They never touch a network. The
 browser tests need Node.js, Playwright and Chromium, and are skipped where those are missing.
 
 ## AI-assisted development

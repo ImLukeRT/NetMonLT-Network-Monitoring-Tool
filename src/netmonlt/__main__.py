@@ -201,9 +201,7 @@ def manage_accounts(args: argparse.Namespace, path: Path) -> int:
                 accounts.create(args.add_user, password, args.role or OPERATOR)
                 print(f"Added {args.add_user}. Everybody now has to sign in.")
             else:
-                accounts.set_password(found["id"], password)
-                if args.role:
-                    accounts.set_role(found["id"], args.role)
+                accounts.change(found["id"], password=password, role=args.role)
                 print(f"Changed the password of {found['name']}, who is signed out everywhere.")
         elif args.remove_user:
             found = accounts.find(args.remove_user)

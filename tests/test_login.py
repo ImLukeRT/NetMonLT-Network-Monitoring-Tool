@@ -313,6 +313,20 @@ def test_accounts_are_managed_only_here_and_only_by_an_operator(web, accounts, p
     assert len(accounts.list()) == 1
 
 
+def test_a_refused_change_changes_nothing(web, accounts, people):
+    """A password and a role sent together: if one is refused, so is the other."""
+    here = signed_in(web, "op", HERE)
+    for change in ({"password": "another-long-pass-phrase", "role": "viewer"},  # the only operator
+                   {"password": "short", "role": "operator"}):
+        answer = here.put(f"/api/accounts/{people['op']}", json=change, headers=headers(here))
+        assert answer.status_code == 422
+    assert here.put(f"/api/accounts/{people['looker']}", headers=headers(here),
+                    json={"password": "short", "role": "operator"}).status_code == 422
+    assert accounts.verify("op", GOOD) == people["op"]
+    assert here.get("/api/devices").status_code == 200  # and still signed in
+    assert [a["role"] for a in accounts.list()] == [VIEWER, OPERATOR]
+
+
 def test_no_answer_repeats_a_password(web, people):
     client = browser(web)
     secret = "hunter2-hunter2"
@@ -367,6 +381,9 @@ def test_accounts_from_the_command_line(served, capsys, tmp_path):
     assert "Changed the password" in capsys.readouterr().out and store.user(token) is None
     store.close()
     assert cli.main([*db, "--remove-user", "op"]) == 2  # the only operator
+    before = (tmp_path / ACCOUNTS_FILE).read_bytes()
+    assert cli.main([*db, "--add-user", "op", "--role", "viewer"]) == 2  # nor made a viewer
+    assert (tmp_path / ACCOUNTS_FILE).read_bytes() == before  # so the password was kept too
     assert cli.main([*db, "--remove-user", "nobody"]) == 2
     assert cli.main([*db, "--remove-user", "v"]) == 0
     assert served == []

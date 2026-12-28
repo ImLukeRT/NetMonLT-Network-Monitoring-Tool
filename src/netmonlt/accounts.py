@@ -176,30 +176,37 @@ class Accounts:
             raise AccountError(f"This is the only operator, so it cannot be {what}. Make somebody "
                                "else an operator first.")
 
-    def set_role(self, account_id: int, role: str) -> None:
-        if role not in ROLES:
+    def change(self, account_id: int, *, password: str | None = None,
+               role: str | None = None) -> None:
+        """Change a password, a role or both. If anything is refused, nothing is changed.
+
+        A new password ends every session of that account."""
+        if role is not None and role not in ROLES:
             raise AccountError("Choose viewer or operator.", "role")
-        with self._lock, self._conn:
+        hashed = None
+        if password is not None:
+            with self._lock:
+                name = self._row(account_id)["name"]
+            check_password(password, name)
+            hashed = self._hash(password)
+        with self._lock, self._conn:  # one transaction, undone if anything below refuses
             row = self._row(account_id)
-            if role == row["role"]:
-                return
-            if role == VIEWER:
+            if role == VIEWER and row["role"] != VIEWER:
                 self._keep_an_operator(row, "made a viewer")
                 if len(self.list()) == 1:
                     raise AccountError("The only account must be an operator.", "role")
-            self._conn.execute("UPDATE accounts SET role=? WHERE id=?", (role, account_id))
+            if role is not None:
+                self._conn.execute("UPDATE accounts SET role=? WHERE id=?", (role, account_id))
+            if hashed is not None:
+                self._conn.execute("UPDATE accounts SET password_hash=? WHERE id=?",
+                                   (hashed, account_id))
+                self._conn.execute("DELETE FROM sessions WHERE account_id=?", (account_id,))
+
+    def set_role(self, account_id: int, role: str) -> None:
+        self.change(account_id, role=role)
 
     def set_password(self, account_id: int, password: str) -> None:
-        """Change a password and end every session of that account."""
-        with self._lock:
-            name = self._row(account_id)["name"]
-        check_password(password, name)
-        hashed = self._hash(password)
-        with self._lock, self._conn:
-            self._row(account_id)
-            self._conn.execute("UPDATE accounts SET password_hash=? WHERE id=?",
-                               (hashed, account_id))
-            self._conn.execute("DELETE FROM sessions WHERE account_id=?", (account_id,))
+        self.change(account_id, password=password)
 
     def remove(self, account_id: int) -> None:
         """Delete an account and its sessions. Removing the last one switches login off."""

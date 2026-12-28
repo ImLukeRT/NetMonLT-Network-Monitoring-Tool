@@ -258,10 +258,8 @@ def account_routes(accounts: Accounts, fallback_token: str) -> APIRouter:
     async def change(request: Request, account_id: int, body: ChangeAccountBody):
         guard(request)
         try:
-            if body.password is not None:
-                await asyncio.to_thread(accounts.set_password, account_id, body.password)
-            if body.role is not None:
-                accounts.set_role(account_id, body.role)
+            await asyncio.to_thread(accounts.change, account_id, password=body.password,
+                                    role=body.role)
         except AccountError as exc:
             return _problem(exc)
         return {"ok": True}

@@ -135,8 +135,8 @@ def serve(monkeypatch, answer: bytes, hold=None):
 
     def server():
         data = b""  # the head and the body may arrive separately: answer only once both have
-        while (match := re.search(rb"Content-Length: (\d+)\r\n.*?\r\n\r\n(.*)", data, re.S)) is None \
-                or len(match[2]) < int(match[1]):
+        whole = re.compile(rb"Content-Length: (\d+)\r\n.*?\r\n\r\n(.*)", re.S)
+        while not (match := whole.search(data)) or len(match[2]) < int(match[1]):
             data += theirs.recv(65536)
         received.append(data)
         theirs.sendall(answer)

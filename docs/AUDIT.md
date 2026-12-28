@@ -10,7 +10,7 @@ Line numbers are from commit `910fa6b`, the version that was audited.
 |---|---|---|---|
 | 1 | High | On Windows, a file called `ping.exe` next to the program would be run | Fixed |
 | 2 | Medium | Pausing while a message is being sent stops all later messages | Fixed |
-| 3 | Medium | A refused account change still changes the password | Open |
+| 3 | Medium | A refused account change still changes the password | Fixed |
 | 4 | Medium | An old kind of private address passes the webhook check | Open |
 | 5 | Medium | Very large numbers and broken text cause a server error | Open |
 | 6 | Medium | Accounts cannot be managed while the demo is in use | Open |
@@ -53,6 +53,7 @@ fails in a situation that can really happen. **Low** means that little harm is p
 - **What:** the password was changed first and the role second, separately.
 - **Reproduce:** with one operator and one viewer, run `--add-user <the operator> --role viewer`. It says that the only
   operator cannot be made a viewer, but the password has been changed.
+- **Fix:** both are checked first and changed in one step, or not at all. Tests: `test_login.py`.
 
 ### 4. An old kind of private address passes the webhook check (Medium)
 
