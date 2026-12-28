@@ -246,8 +246,8 @@ def test_signing_in_cannot_be_forged_either(web, people):
 
 def test_a_removed_or_demoted_person_loses_access_at_once(web, accounts, people):
     client = signed_in(web, "op")
-    accounts.set_role(people["looker"], OPERATOR)
-    accounts.set_role(people["op"], VIEWER)
+    accounts.change(people["looker"], role=OPERATOR)
+    accounts.change(people["op"], role=VIEWER)
     assert client.get("/api/settings").status_code == 403
     accounts.remove(people["op"])
     assert client.get("/api/devices").status_code == 401

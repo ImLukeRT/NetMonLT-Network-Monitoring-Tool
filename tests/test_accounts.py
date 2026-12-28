@@ -85,12 +85,12 @@ def test_there_is_always_an_operator_while_there_are_accounts(store):
         store.create("first", GOOD, VIEWER)
     first = store.create("first", GOOD, OPERATOR)
     with pytest.raises(AccountError, match="must be an operator"):
-        store.set_role(first, VIEWER)
+        store.change(first, role=VIEWER)
     second = store.create("second", GOOD, VIEWER)
-    for attempt in (lambda: store.remove(first), lambda: store.set_role(first, VIEWER)):
+    for attempt in (lambda: store.remove(first), lambda: store.change(first, role=VIEWER)):
         with pytest.raises(AccountError, match="only operator"):
             attempt()
-    store.set_role(second, OPERATOR)
+    store.change(second, role=OPERATOR)
     store.remove(first)
     store.remove(second)  # the very last one may go: that switches login off
     assert not store.any()
@@ -157,7 +157,7 @@ def test_changes_take_effect_on_open_sessions_at_once(store):
     first = store.create("first", GOOD, OPERATOR)
     second = store.create("second", GOOD, OPERATOR)
     token = store.start_session(second)
-    store.set_role(second, VIEWER)
+    store.change(second, role=VIEWER)
     assert store.user(token).role == VIEWER
     store.set_password(second, "another-good-phrase")
     assert store.user(token) is None and store.verify("second", GOOD) is None

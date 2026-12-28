@@ -37,7 +37,6 @@ from netmonlt.ifstats import (
 
 KIND_TRAFFIC = "traffic"  # packets and octets counted for a class or policy element
 KIND_DROPS = "drops"  # packets and octets dropped by a queue or dropper
-KINDS = (KIND_TRAFFIC, KIND_DROPS)
 
 MAX_QOS_ROWS = 64  # per device; more are ignored (and counted in `truncated`)
 NOTE_DISCONTINUITY = "discontinuity"  # the device says its counters were discontinuous

@@ -797,7 +797,7 @@ class Database:
         device: str | None = None, limit: int = 100,
     ) -> list[inc.Incident]:
         """Incidents, newest activity first. `view` is "active" (not resolved), "history"
-        (resolved) or "all"; `status` is one of inc.STATUS_FILTERS."""
+        (resolved) or "all"; `status` narrows it further (see below)."""
         where, args = [], []
         if view == "active":
             where.append("review_state != ?")

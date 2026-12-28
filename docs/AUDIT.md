@@ -19,7 +19,7 @@ which share one.
 | 8 | Low | Several pages still said that there are no accounts | Open |
 | 9 | Low | A webhook could take longer than the documented 10 seconds | Fixed |
 | 10 | Low | A crash while saving could leave a private file that git would add | Fixed |
-| 11 | Low | Two unused constants | Open |
+| 11 | Low | Two unused constants | Fixed |
 | 12 | Low | A badly set up web server in front makes an operator elsewhere look local | Open |
 | 13 | Medium | A typed password could be lost without a word | Fixed |
 | 14 | Medium | Real measurements could be added to the simulated history | Fixed |
@@ -121,6 +121,7 @@ fails in a situation that can really happen. **Low** means that little harm is p
 ### 11. Two unused constants (Low)
 
 - **Where:** `incidents.py:71`, `qos.py:40`
+- **Fix:** removed.
 
 ### 12. A badly set up web server makes an operator look local (Low)
 

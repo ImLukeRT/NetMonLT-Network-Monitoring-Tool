@@ -202,9 +202,6 @@ class Accounts:
                                    (hashed, account_id))
                 self._conn.execute("DELETE FROM sessions WHERE account_id=?", (account_id,))
 
-    def set_role(self, account_id: int, role: str) -> None:
-        self.change(account_id, role=role)
-
     def set_password(self, account_id: int, password: str) -> None:
         self.change(account_id, password=password)
 

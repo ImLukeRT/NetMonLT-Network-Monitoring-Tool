@@ -68,7 +68,6 @@ EVENT_LABELS = {
 }
 
 SEVERITY_ORDER = {"info": 0, "warning": 1, "critical": 2}
-STATUS_FILTERS = ("open", "acknowledged", "recovered", "unknown", "reopened", "resolved")
 MAX_EVIDENCE_ROWS = 5000
 
 # ---- operator input
