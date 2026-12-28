@@ -5,11 +5,23 @@ import hashlib
 import re
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 
 from helpers import FakeClock
-from netmonlt.security import Allowance, BodyLimit, RateLimit, content_security_policy, visitor
+from netmonlt.access import refuse_unsafe_change
+from netmonlt.accounts import Accounts
+from netmonlt.security import (
+    MAX_BODY_BYTES,
+    Allowance,
+    BodyLimit,
+    RateLimit,
+    content_security_policy,
+    visitor,
+)
+from test_accounts import FAST
 from webapp_helpers import SEND, AppSource, running
 
 
@@ -145,3 +157,25 @@ def test_too_many_requests_get_a_429_that_says_when_to_retry():
 def test_who_a_request_is_counted_against(host, counted_as):
     assert visitor({"client": (host, 1)}) == counted_as
     assert visitor({"client": None}) == "unknown"
+
+
+def test_the_size_limit_covers_the_whole_program(tmp_path):
+    """Including the monitoring app inside it, and before anybody has signed in."""
+    source = AppSource(tmp_path)
+    source.choose("demo")
+    with running(source, accounts=Accounts(":memory:", hasher=FAST)) as (client, _):
+        for path in ("/api/login", "/api/settings", "/api/incidents/1/notes", "/nowhere"):
+            assert client.post(path, content=b"x" * (MAX_BODY_BYTES + 1), headers=SEND
+                               ).status_code == 413, path
+
+
+@pytest.mark.parametrize("given", [{}, {"X-NetMonLT-Token": ""}, {"X-NetMonLT-Token": "None"}])
+def test_no_token_is_never_the_right_token(given):
+    """If the program ever has no token to compare with, everything is refused."""
+    request = Request({"type": "http", "method": "POST", "path": "/", "query_string": b"",
+                       "headers": [(k.lower().encode(), v.encode()) for k, v in
+                                   {"Content-Type": "application/json", **given}.items()]})
+    for expected in ("", None):
+        with pytest.raises(HTTPException) as caught:
+            refuse_unsafe_change(request, expected)
+        assert caught.value.status_code == 403

@@ -32,7 +32,6 @@ const [base, executablePath, address] = process.argv.slice(2);
   await page.waitForURL(base + "/");
 
   // during the demo the devices cannot be edited, but people can still be managed
-  await page.evaluate(() => fetch("/setup"));
   await page.goto(base + "/setup");
   await page.locator('[data-choice="demo"]').click();
   await page.waitForURL(base + "/");

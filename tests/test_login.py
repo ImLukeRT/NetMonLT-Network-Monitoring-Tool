@@ -313,6 +313,23 @@ def test_accounts_are_managed_only_here_and_only_by_an_operator(web, accounts, p
     assert len(accounts.list()) == 1
 
 
+@pytest.mark.parametrize("where", [
+    LAN, {"client": ("127.0.0.1", 50123), "base_url": "http://monitor.example"}])  # DNS rebinding
+def test_an_operator_elsewhere_cannot_change_settings(web, people, where, tmp_path):
+    """Settings decide what this computer contacts, so even an operator must be sitting at it."""
+    client = signed_in(web, "op", where)
+    before = (tmp_path / "app.json").read_bytes()
+    for method, path, body in (
+            ("PUT", "/api/settings", {}), ("POST", "/api/setup", {"choice": "real"}),
+            ("PUT", "/api/settings/secret", {"name": "NETMONLT_WEBHOOK_URL", "value": "x"})):
+        answer = client.request(method, path, json=body, headers=headers(client))
+        assert answer.status_code == 403 and "computer running" in answer.json()["detail"], path
+    for path in ("/settings", "/setup", "/api/settings"):
+        assert client.get(path).status_code == 403
+    assert (tmp_path / "app.json").read_bytes() == before  # still the demo
+    assert not (tmp_path / "devices.yaml").exists()
+
+
 def test_a_refused_change_changes_nothing(web, accounts, people):
     """A password and a role sent together: if one is refused, so is the other."""
     here = signed_in(web, "op", HERE)

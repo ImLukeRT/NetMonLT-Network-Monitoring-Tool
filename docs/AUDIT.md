@@ -4,7 +4,8 @@
 
 A review of everything on the `v2` branch, done as if somebody else had written it. **It was done by the same AI
 assistant that wrote most of the code, so it is not independent.** Only faults that were made to happen are listed.
-Line numbers are from commit `910fa6b`, the version that was audited.
+Line numbers are from commit `910fa6b`, the version that was audited. Each fix is its own commit, except 6 and 13,
+which share one.
 
 | # | Severity | Finding | Status |
 |---|---|---|---|
@@ -14,7 +15,7 @@ Line numbers are from commit `910fa6b`, the version that was audited.
 | 4 | Medium | An old kind of private address passes the webhook check | Fixed |
 | 5 | Medium | Very large numbers and broken text cause a server error | Fixed |
 | 6 | Medium | Accounts cannot be managed while the demo is in use | Fixed |
-| 7 | Medium | No test noticed when three protections were removed | Open |
+| 7 | Medium | No test noticed when three protections were removed | Fixed |
 | 8 | Low | Several pages still said that there are no accounts | Open |
 | 9 | Low | A webhook could take longer than the documented 10 seconds | Open |
 | 10 | Low | A crash while saving could leave a private file that git would add | Open |
@@ -92,6 +93,7 @@ fails in a situation that can really happen. **Low** means that little harm is p
   difference to behaviour. These three do: settings being limited to this computer when an operator is signed in
   elsewhere, the size limit being switched on in the web app, and an empty token never being accepted.
 - **Reproduce:** remove one of them and run the tests.
+- **Fix:** one test for each, in `test_login.py` and `test_security.py`. Each was seen to fail with its protection removed.
 
 ### 8. Pages that still said there are no accounts (Low)
 
