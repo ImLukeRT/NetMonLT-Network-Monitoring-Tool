@@ -1,0 +1,182 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const NUMBERS = ["poll_interval_s", "degraded_loss_pct", "degraded_latency_ms", "correlation_minutes",
+                 "flapping_recurrences"];
+const FIGURES = { latency_ms: "Latency (ms)", jitter_ms: "Jitter (ms)", loss_pct: "Loss (%)" };
+const LEVELS = ["excellent", "good", "fair"];
+let revision = "", real = false, devices = [], confirmations = {};
+
+// ---- building the form
+function field(label, id, value, attrs) {
+  const input = el("input", { type: "text", id, value, autocomplete: "off", spellcheck: false,
+                              "aria-describedby": "err-" + id, ...attrs });
+  return [el("div", {}, el("label", { for: id }, label), input,
+             el("p", { class: "error", id: "err-" + id })), input];
+}
+
+function deviceCard(device, i) {
+  const base = "devices." + i + ".";
+  const [name, nameInput] = field("Name", base + "name", device.name, { maxLength: 64 });
+  const [address, addressInput] = field("Address", base + "address", device.address, { maxLength: 253 });
+  const [type, typeInput] = field("Kind of device", base + "type", device.type, { maxLength: 64, list: "types" });
+  nameInput.addEventListener("input", () => { device.name = nameInput.value; });
+  addressInput.addEventListener("input", () => { device.address = addressInput.value; });
+  typeInput.addEventListener("input", () => { device.type = typeInput.value; });
+
+  const left = el("div", {});
+  if (real) {
+    const box = el("input", { type: "checkbox", id: base + "authorized", checked: device.authorized,
+                              "aria-describedby": "err-" + base + "authorized" });
+    box.addEventListener("change", () => { device.authorized = box.checked; });
+    left.append(el("label", { class: "check" }, box, el("span", {}, "I own or have permission to monitor this")),
+                el("p", { class: "error", id: "err-" + base + "authorized" }));
+  }
+  if (device.extras && device.extras.length) {
+    left.append(el("p", { class: "small muted" },
+      device.extras.join(" and ") + " set up in the file for this device. It will be kept."));
+  }
+  const remove = el("button", { type: "button", class: "quiet",
+                                "aria-label": "Remove " + (device.name || "this device") }, "Remove");
+  remove.addEventListener("click", () => { devices.splice(i, 1); drawDevices(); $("add").focus(); });
+  return el("div", { class: "device" }, el("div", { class: "row" }, name, address, type),
+            el("div", { class: "device-foot" }, left, remove));
+}
+
+function drawDevices() {
+  $("devices").replaceChildren(...devices.map(deviceCard));
+  $("add-self").hidden = !real || devices.some((d) => d.address.trim() === "127.0.0.1");
+}
+
+function addDevice(device) {
+  devices.push({ original_name: null, name: "", address: "", type: "", authorized: false, ...device });
+  drawDevices();
+  $("devices." + (devices.length - 1) + ".name").focus();
+}
+
+function drawQuality(values) {
+  const cells = [el("span", { class: "corner" }), ...LEVELS.map((l) =>
+    el("span", { class: "head" }, l[0].toUpperCase() + l.slice(1)))];
+  for (const [figure, label] of Object.entries(FIGURES)) {
+    cells.push(el("span", { class: "name" }, label));
+    for (const level of LEVELS) {
+      const id = "quality." + figure + "." + level;
+      cells.push(el("div", {},
+        el("input", { type: "text", inputMode: "decimal", id, value: values[figure][level],
+                      "aria-label": label + ", " + level, "aria-describedby": "err-" + id }),
+        el("p", { class: "error", id: "err-" + id })));
+    }
+  }
+  $("quality").replaceChildren(...cells);
+}
+
+// ---- errors
+function clearErrors() {
+  for (const p of document.querySelectorAll("#form .error")) p.textContent = "";
+  for (const i of document.querySelectorAll("[aria-invalid]")) i.removeAttribute("aria-invalid");
+}
+
+function showErrors(errors) {
+  let first = null, general = errors.form || "";
+  for (const [id, message] of Object.entries(errors)) {
+    const place = $("err-" + id), input = $(id);
+    if (place) place.textContent = message; else if (id !== "form") general = message;
+    if (input) { input.setAttribute("aria-invalid", "true"); first = first || input; }
+  }
+  const count = Object.keys(errors).length;
+  $("status").textContent = general || (count === 1 ? "One thing needs fixing before this can be saved."
+    : count + " things need fixing before this can be saved.");
+  if (first) first.focus();
+}
+
+// ---- saving
+function collect() {
+  const quality = {};
+  for (const figure of Object.keys(FIGURES)) {
+    quality[figure] = {};
+    for (const level of LEVELS) quality[figure][level] = $("quality." + figure + "." + level).value;
+  }
+  const form = { revision, quality, operator_actions: $("operator_actions").checked,
+                 wifi_enabled: $("wifi_enabled").checked, ...confirmations,
+                 devices: devices.map(({ original_name, name, address, type, authorized }) =>
+                   ({ original_name, name, address, type, authorized })) };
+  for (const id of NUMBERS) form[id] = $(id).value;
+  return form;
+}
+
+function ask(text, extra) {
+  $("confirm-text").textContent = text;
+  $("confirm").hidden = false;
+  $("status").textContent = "Please confirm.";
+  $("confirm-yes").onclick = () => { Object.assign(confirmations, extra); $("confirm").hidden = true; save(); };
+  $("confirm").scrollIntoView({ block: "center" });
+  $("confirm").focus();
+}
+
+async function save() {
+  clearErrors();
+  $("confirm").hidden = true;
+  $("save").disabled = true;
+  $("status").textContent = "Saving…";
+  try {
+    const { ok, body } = await send("PUT", "/api/settings", collect());
+    if (ok) { $("status").textContent = "Saved."; location.href = "/"; return; }
+    if (body.code === "fields") showErrors(body.errors);
+    else if (body.code === "confirm_remove") {
+      ask(body.detail + " This affects: " + body.devices.join(", ") + ".", { confirm_remove: body.devices });
+    } else if (body.code === "confirm_replace") ask(body.detail, { confirm_replace: true });
+    else $("status").textContent = body.detail;
+  } catch (e) {
+    $("status").textContent = e.message;
+  }
+  $("save").disabled = false;
+}
+
+$("form").addEventListener("submit", (event) => { event.preventDefault(); confirmations = {}; save(); });
+$("confirm-no").addEventListener("click", () => {
+  confirmations = {}; $("confirm").hidden = true; $("status").textContent = "Nothing was saved."; $("save").focus();
+});
+$("add").addEventListener("click", () => addDevice({}));
+$("add-self").addEventListener("click", () => addDevice(
+  { name: "this-computer", address: "127.0.0.1", type: "computer" }));
+
+// ---- loading
+async function load() {
+  let data;
+  try {
+    const response = await fetch("/api/settings", { cache: "no-store" });
+    data = await response.json();
+    if (!response.ok) throw new Error(data.detail);
+  } catch (e) {
+    $("intro").textContent = "";
+    $("load-error").textContent = "The settings could not be loaded. " + (e.message || "");
+    $("load-error").hidden = false;
+    return;
+  }
+  $("back").hidden = !data.monitoring;
+  if (!data.editable) {
+    $("intro").textContent = data.reason;
+    return;
+  }
+  revision = data.revision;
+  real = data.mode === "real";
+  devices = data.devices;
+  $("intro").textContent = !real ? "These devices are simulated: nothing on your network is contacted."
+    : devices.length ? "NetMonLT only ever contacts the devices listed here."
+    : "Add the first device you want to monitor. NetMonLT only ever contacts the devices you list here.";
+  $("devices-help").textContent = "Give each device a short name and its address on your network, for "
+    + "example 192.168.1.1. Your router's address is usually printed on its label.";
+  $("types").replaceChildren(...data.facts.device_types.map((t) => el("option", { value: t })));
+  $("alerts-help").textContent = "A device is reported as down or recovered after "
+    + data.facts.confirm_checks + " checks in a row agree, so one lost reply does not raise an alert.";
+  $("loss-help").textContent = "Each check asks " + data.facts.pings_per_check
+    + " times, so one lost reply counts as " + Math.round(100 / data.facts.pings_per_check) + "%.";
+  for (const id of NUMBERS) $(id).value = data[id];
+  $("operator_actions").checked = data.operator_actions;
+  $("wifi_enabled").checked = data.wifi_enabled;
+  $("file").textContent = data.file;
+  drawQuality(data.quality);
+  drawDevices();
+  if (data.monitoring) $("save").textContent = "Save";
+  $("form").hidden = false;
+}
+load();

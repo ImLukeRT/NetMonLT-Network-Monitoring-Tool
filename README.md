@@ -30,16 +30,15 @@ uv run netmonlt
 Open <http://127.0.0.1:8000>. The simulated `access-switch` fails after 30 seconds (its alert
 appears at about 40 s) and recovers at 60 s. [docs/DEMO.md](docs/DEMO.md) is a guided tour.
 
-**To monitor your own devices**, copy `config/devices.real.example.yaml` to
-`config/devices.real.yaml` (git ignores that file), list devices you own or have permission to
-monitor, and run:
-
-```powershell
-uv run netmonlt --inventory config/devices.real.yaml
-```
+**To monitor your own devices**, run `uv run netmonlt --app`. It opens a setup page in your browser
+where you add devices you own or have permission to monitor. [SETUP.md](docs/SETUP.md) has the
+details. If you prefer a file, copy `config/devices.real.example.yaml` to
+`config/devices.real.yaml` (git ignores that one), edit it, and run
+`uv run netmonlt --inventory config/devices.real.yaml`.
 
 **Without uv:** create and activate a virtual environment, then `pip install -e .` and run
-`netmonlt`. Options: `--inventory PATH`, `--db PATH`, `--host ADDR`, `--port N`.
+`netmonlt`. Options: `--app`, `--settings`, `--inventory PATH`, `--db PATH`, `--host ADDR`,
+`--port N`.
 
 **If something goes wrong**
 
@@ -49,6 +48,8 @@ uv run netmonlt --inventory config/devices.real.yaml
 
 ## Key features
 
+- **Set up in the browser.** Add devices and change settings on a page that explains mistakes beside
+  the field. The settings stay in a plain YAML file you can also edit by hand.
 - **Alerts you can trust.** A change is only reported after three checks in a row agree, so one
   lost packet does not raise an alarm.
 - **Honest history.** Down, "nothing was measured" and a real 0 ms reply are three different
@@ -63,6 +64,7 @@ uv run netmonlt --inventory config/devices.real.yaml
 | Topic | Document |
 |---|---|
 | Guided demo | [DEMO.md](docs/DEMO.md) |
+| Setting it up in the browser | [SETUP.md](docs/SETUP.md) |
 | How it works and where the code is | [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Reachability, alerts and the latency chart | [MONITORING.md](docs/MONITORING.md) |
 | Incidents and write-ups | [INCIDENTS.md](docs/INCIDENTS.md) |
@@ -103,7 +105,7 @@ uv run ruff check .
 uv run pytest -q
 ```
 
-1535 automated tests run with lint on Ubuntu and Windows in CI. They never touch a network. The
+1619 automated tests run with lint on Ubuntu and Windows in CI. They never touch a network. The
 browser tests need Node.js, Playwright and Chromium, and are skipped where those are missing.
 
 ## AI-assisted development

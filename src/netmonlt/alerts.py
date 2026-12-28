@@ -18,12 +18,13 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from netmonlt.domain import DEGRADED_LOSS_PCT, DEGRADED_RTT_MS, CheckResult, PingResult, Status
+from netmonlt.domain import AlertsConfig, CheckResult, PingResult, Status
 
 if TYPE_CHECKING:
     from netmonlt.storage import Database
 
 CONFIRM_CHECKS = 3
+_DEFAULTS = AlertsConfig()
 
 
 class Severity(StrEnum):
@@ -67,6 +68,7 @@ def advance(
     check: CheckResult,
     max_gap_s: float,
     confirm_checks: int = CONFIRM_CHECKS,
+    cfg: AlertsConfig = _DEFAULTS,
 ) -> tuple[AlertState, Alert | None]:
     """Apply one check to a device's state. Returns the new state and an Alert if one was raised."""
     if state is None or abs(check.ts - state.updated) > max_gap_s:
@@ -91,17 +93,21 @@ def advance(
     confirmed = AlertState(status=status, since=since, updated=check.ts)
     if state.status is None:  # first confirmed status: a baseline, not a transition
         return confirmed, None
-    return confirmed, _alert(check, state.status, state.since, since)
+    return confirmed, _alert(check, state.status, state.since, since, cfg)
 
 
-def process_check(db: "Database", check: CheckResult, max_gap_s: float) -> Alert | None:
+def process_check(
+    db: "Database", check: CheckResult, max_gap_s: float, cfg: AlertsConfig = _DEFAULTS
+) -> Alert | None:
     """Load the device's state, apply the check, and save the new state (and alert) atomically."""
-    state, alert = advance(db.get_alert_state(check.device), check, max_gap_s)
+    state, alert = advance(db.get_alert_state(check.device), check, max_gap_s, cfg=cfg)
     db.save_alert_state(check.device, state, alert)
     return alert
 
 
-def _alert(check: CheckResult, old: Status, old_since: float | None, new_since: float) -> Alert:
+def _alert(
+    check: CheckResult, old: Status, old_since: float | None, new_since: float, cfg: AlertsConfig
+) -> Alert:
     new = check.status
     started = new_since if old_since is None else old_since
     was = f"was {old.value} for {_duration(new_since - started)}"
@@ -109,20 +115,20 @@ def _alert(check: CheckResult, old: Status, old_since: float | None, new_since: 
     if new is Status.DOWN:
         message = f"{name} is DOWN: no reply to {ping.sent} pings ({was})"
     elif new is Status.DEGRADED and old is Status.DOWN:
-        message = f"{name} is responding again but DEGRADED: {_reasons(ping)} ({was})"
+        message = f"{name} is responding again but DEGRADED: {_reasons(ping, cfg)} ({was})"
     elif new is Status.DEGRADED:
-        message = f"{name} is DEGRADED: {_reasons(ping)} ({was})"
+        message = f"{name} is DEGRADED: {_reasons(ping, cfg)} ({was})"
     else:
         rtt = f", avg {ping.rtt_avg_ms:g} ms" if ping.rtt_avg_ms is not None else ""
         message = f"{name} recovered: {ping.received}/{ping.sent} replies{rtt} ({was})"
     return Alert(name, check.ts, severity_for(new), old, new, message)
 
 
-def _reasons(ping: PingResult) -> str:
+def _reasons(ping: PingResult, cfg: AlertsConfig) -> str:
     reasons = []
-    if ping.loss_pct >= DEGRADED_LOSS_PCT:
+    if ping.loss_pct >= cfg.degraded_loss_pct:
         reasons.append(f"{ping.loss_pct:.0f}% packet loss")
-    if ping.rtt_avg_ms is not None and ping.rtt_avg_ms >= DEGRADED_RTT_MS:
+    if ping.rtt_avg_ms is not None and ping.rtt_avg_ms >= cfg.degraded_latency_ms:
         reasons.append(f"high latency (avg {ping.rtt_avg_ms:g} ms)")
     return " and ".join(reasons) or "unhealthy"
 

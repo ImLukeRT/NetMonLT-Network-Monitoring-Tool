@@ -3,14 +3,11 @@
 import asyncio
 import contextlib
 import dataclasses
-import hmac
-import ipaddress
 import secrets
 import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
-from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
@@ -19,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from netmonlt import __version__, qos, quality, wifi
 from netmonlt import incidents as inc
+from netmonlt.access import host_name, is_loopback, local_name, refuse_unsafe_change
 from netmonlt.collector import run_forever
 from netmonlt.collector import stale_after_s as compute_stale_after_s
 from netmonlt.incident_engine import run_incidents_forever
@@ -33,8 +31,6 @@ from netmonlt.storage import Database
 from netmonlt.wifi_poller import WifiSource, run_wifi_forever, wifi_stale_after_s
 
 MAX_QOS_HISTORY_SERIES = 16
-LOOPBACK_NAMES = {"localhost"}
-TOKEN_HEADER = "x-netmonlt-token"
 
 
 class _Body(BaseModel):
@@ -85,21 +81,6 @@ class ReopenBody(_Body):
     reason: str = Field(max_length=inc.MAX_REASON_LEN)
 
 
-def _is_loopback(host: str | None) -> bool:
-    """True only for a literal loopback address (never a hostname such as "testclient")."""
-    if not host:
-        return False
-    try:
-        address = ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
-        address = address.ipv4_mapped
-    return address.is_loopback
-
-
-def _local_name(name: str | None) -> bool:
-    return bool(name) and (name in LOOPBACK_NAMES or _is_loopback(name))
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
 
@@ -114,6 +95,7 @@ def create_app(
     wifi_source: WifiSource | None = None,
     qos_client: QosClient | None = None,
     start_incidents: bool | None = None,
+    change_token: str | None = None,
 ) -> FastAPI:
     """Build the app. Tests pass start_collector=False to control polling themselves.
 
@@ -139,7 +121,8 @@ def create_app(
     actions_enabled = (simulated_mode if incidents_cfg.operator_actions is None
                        else incidents_cfg.operator_actions)
     run_started_ts = clock()  # when this run began: lets a simulated incident be tied to its script
-    change_token = secrets.token_urlsafe(32)  # per process; only the local dashboard page gets it
+    # Per process; only the local dashboard page gets it.
+    change_token = change_token or secrets.token_urlsafe(32)
     devices_by_name = {d.name: d for d in inventory.devices}
     qos_devices = {d.name: d for d in inventory.qos_devices}
 
@@ -148,7 +131,8 @@ def create_app(
         tasks = []
         if start_collector:
             tasks.append(asyncio.create_task(
-                run_forever(inventory.devices, prober, db, inventory.poll_interval_s)
+                run_forever(inventory.devices, prober, db, inventory.poll_interval_s,
+                            inventory.alerts)
             ))
             if snmp_client is not None and inventory.snmp_devices:
                 tasks.append(asyncio.create_task(run_snmp_forever(
@@ -183,13 +167,16 @@ def create_app(
         if not incidents_cfg.enabled:
             return False, "incident management is disabled in the inventory"
         if not actions_enabled:
+            if request.scope.get("netmonlt_settings"):
+                return False, ("incident changes are switched off: turn them on in Settings, "
+                               'under "Alerts and incidents"')
             if incidents_cfg.operator_actions is None:
                 return False, ("incident changes are off by default in real mode: set "
                                "incidents.operator_actions: true in your inventory to allow them")
             return False, "operator actions are disabled in the inventory (read-only)"
-        if not _is_loopback(request.client.host if request.client else None):
+        if not is_loopback(request.client.host if request.client else None):
             return False, "incident changes are only accepted from the machine running NetMonLT"
-        if not _local_name(urlsplit("//" + request.headers.get("host", "")).hostname):
+        if not local_name(host_name(request)):
             return False, "open the dashboard as http://localhost or http://127.0.0.1 to change"
         return True, None
 
@@ -198,15 +185,7 @@ def create_app(
         allowed, reason = change_access(request)
         if not allowed:
             raise HTTPException(status_code=403, detail=reason)
-        origin = request.headers.get("origin")
-        if origin is not None and not _local_name(urlsplit(origin).hostname):
-            raise HTTPException(status_code=403, detail="cross-site request refused")
-        content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
-        if content_type != "application/json":
-            raise HTTPException(status_code=415, detail="send Content-Type: application/json")
-        token = request.headers.get(TOKEN_HEADER, "")
-        if not hmac.compare_digest(token.encode(), change_token.encode()):
-            raise HTTPException(status_code=403, detail="missing or invalid change token")
+        refuse_unsafe_change(request, change_token)
 
     @app.exception_handler(inc.IncidentError)
     async def incident_error(_: Request, exc: inc.IncidentError):
@@ -220,7 +199,8 @@ def create_app(
         allowed, _ = change_access(request)
         response = TEMPLATES.TemplateResponse(
             request, "dashboard.html",
-            {"mode": inventory.mode, "incident_token": change_token if allowed else ""},
+            {"mode": inventory.mode, "incident_token": change_token if allowed else "",
+             "show_settings": bool(request.scope.get("netmonlt_settings"))},
         )
         response.headers["Cache-Control"] = "no-store"
         return response
@@ -613,6 +593,7 @@ def create_app(
             i, events, db.incident_evidence(i, now), cfg=incidents_cfg,
             device_type=device.type if device else "host", sim=device.sim if device else None,
             poll_interval_s=inventory.poll_interval_s, auto_doc=db.get_auto_doc(i.id),
+            thresholds=inventory.alerts,
         )
         return report, events
 
@@ -620,7 +601,7 @@ def create_app(
         device = devices_by_name.get(i.device)
         return inc.build_auto_documentation(
             i, device_type=device.type if device else "host", sim=device.sim if device else None,
-            poll_interval_s=inventory.poll_interval_s)
+            poll_interval_s=inventory.poll_interval_s, thresholds=inventory.alerts)
 
     def auto_flags() -> dict:
         return {"auto_documentation": auto_doc_enabled, "auto_resolve": auto_resolve_enabled}

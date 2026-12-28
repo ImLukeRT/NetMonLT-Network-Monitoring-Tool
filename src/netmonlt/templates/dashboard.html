@@ -26,6 +26,7 @@
   main { max-width:900px; margin:0 auto; }
   h1 { margin:0 0 4px; font-size:22px; }
   .sub { color:var(--muted); margin:0 0 16px; }
+  .settings-link { float:right; color:var(--accent); }
   .banner { display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px;
             font-weight:600; background:var(--deg-bg); color:var(--deg); }
   .banner.live { background:var(--up-bg); color:var(--up); }
@@ -280,6 +281,7 @@
     {% if mode == "simulated" %}<span class="banner">SIMULATED DATA</span>
     {% else %}<span class="banner live">LIVE · ICMP</span>{% endif %}
     <span id="updated">Loading…</span>
+    {% if show_settings %}<a class="settings-link" href="/settings">Settings</a>{% endif %}
   </p>
   <div id="error" role="status"></div>
   <div class="summary" id="summary"></div>

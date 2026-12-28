@@ -12,6 +12,9 @@ quality:                   # optional; grading thresholds and minimum data (see 
 wifi:                      # optional; OFF unless enabled (see Wi-Fi signal monitoring)
   enabled: false           # also poll_interval_s, backend, ssid_privacy, low_signal_pct,
                            # warn_after_polls, retention_days and (simulated) sim: {...}
+alerts:                    # optional; when a device that still replies counts as "degraded"
+  degraded_loss_pct: 20    # 1 to 100; each check sends 3 pings, so one lost reply is 33%
+  degraded_latency_ms: 150 # 1 to 60000
 incidents:                 # optional; ON by default, this block only tunes it (see Incident management)
   enabled: true            # false hides incident management
   correlation_window_s: 900   # recurrence window, 60 to 86400

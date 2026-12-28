@@ -1,0 +1,188 @@
+"""The outer web app: first-run setup, settings, and everything around the monitoring app.
+
+Requests it does not handle itself go to the current monitoring app (see runtime.py). The setup
+and settings pages exist only when they are switched on, and answer only this computer.
+"""
+
+import asyncio
+import contextlib
+from collections.abc import Callable
+from pathlib import Path
+from typing import Literal
+
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel, ConfigDict
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from netmonlt.access import is_local_request, refuse_unsafe_change
+from netmonlt.config_file import (
+    ChangedError,
+    ConfigFileError,
+    HandEditedError,
+    empty_real_inventory,
+)
+from netmonlt.inventory import InventoryError
+from netmonlt.runtime import DEMO, REAL, Runtime, StartupError
+from netmonlt.settings import SettingsForm, SettingsInvalid, apply_form, removed_devices, to_form
+
+_HERE = Path(__file__).parent
+TEMPLATES = Jinja2Templates(directory=str(_HERE / "templates"))
+LOCAL_ONLY = ("Settings can only be opened on the computer running NetMonLT, at "
+              "http://127.0.0.1 or http://localhost.")
+
+
+class SetupBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    choice: Literal["demo", "real"]
+
+
+class _Monitor:
+    """Passes a request to the monitoring app, or explains that there isn't one yet."""
+
+    def __init__(self, runtime: Runtime, settings: bool):
+        self._runtime, self._settings = runtime, settings
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        app: ASGIApp | None = self._runtime.app
+        if app is not None:
+            scope["netmonlt_settings"] = self._settings and is_local_request(Request(scope))
+            await app(scope, receive, send)
+            return
+        path = scope["path"]
+        if path == "/healthz":
+            response = JSONResponse({"ok": True, "monitoring": False})
+        elif path == "/" and self._settings:
+            ready = self._runtime.source.choice == REAL and self._runtime.problem is None
+            response = RedirectResponse("/settings" if ready else "/setup", status_code=303)
+        else:
+            response = JSONResponse(
+                {"detail": self._runtime.problem or "nothing is being monitored yet"}, 503)
+        await response(scope, receive, send)
+
+
+def create_webapp(
+    runtime: Runtime, *, settings: bool = False, on_ready: Callable[[], None] | None = None,
+) -> FastAPI:
+    """Wrap a runtime. `settings` adds the setup and settings pages; `on_ready` is called once,
+    just after the server starts listening (the app uses it to open the browser)."""
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_: FastAPI):
+        await runtime.start()
+        if on_ready is not None:  # the socket opens right after this function yields
+            loop = asyncio.get_running_loop()
+            loop.call_later(0.5, lambda: loop.run_in_executor(None, on_ready))
+        try:
+            yield
+        finally:
+            await runtime.stop()
+
+    web = FastAPI(lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+    web.mount("/static", StaticFiles(directory=str(_HERE / "static")), name="static")
+    if settings:
+        _add_settings(web, runtime)
+    web.mount("/", _Monitor(runtime, settings))
+    return web
+
+
+def _add_settings(web: FastAPI, runtime: Runtime) -> None:
+    def require_local(request: Request) -> None:
+        if not is_local_request(request):
+            raise HTTPException(403, LOCAL_ONLY)
+
+    def require_change(request: Request) -> None:
+        require_local(request)
+        refuse_unsafe_change(request, runtime.token)
+
+    def page(request: Request, name: str, **context) -> HTMLResponse:
+        if not is_local_request(request):
+            return HTMLResponse(f"<!doctype html><title>NetMonLT</title><p>{LOCAL_ONLY}</p>", 403)
+        response = TEMPLATES.TemplateResponse(request, name, {"token": runtime.token, **context})
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    def problem(status: int, message: str, code: str = "form", **extra) -> JSONResponse:
+        return JSONResponse({"code": code, "detail": message, **extra}, status)
+
+    def snapshot():
+        """(raw mapping, snapshot) of the editable file; an empty start if there is none yet."""
+        found = runtime.source.config.read()
+        return found.raw if found.raw is not None else empty_real_inventory(), found
+
+    @web.get("/setup", response_class=HTMLResponse)
+    def setup_page(request: Request):
+        if not runtime.source.can_choose:
+            return RedirectResponse("/settings", 303)
+        return page(request, "setup.html", choice=runtime.source.choice, problem=runtime.problem,
+                    running=runtime.app is not None, folder=str(runtime.source.folder))
+
+    @web.post("/api/setup", dependencies=[Depends(require_change)])
+    async def choose(body: SetupBody):
+        """Use the demo, or the user's own devices."""
+        if not runtime.source.can_choose:
+            return problem(409, "This copy was started with one device file, so there is nothing "
+                                "to choose. Start it with --app to switch.")
+        try:
+            await runtime.choose(body.choice)
+        except ConfigFileError as exc:
+            return problem(500, str(exc))
+        if runtime.problem:
+            return problem(422, runtime.problem)
+        return {"ok": True, "next": "/" if runtime.app is not None else "/settings"}
+
+    @web.get("/settings", response_class=HTMLResponse)
+    def settings_page(request: Request):
+        return page(request, "settings.html", can_choose=runtime.source.can_choose)
+
+    @web.get("/api/settings", dependencies=[Depends(require_local)])
+    def read_settings():
+        """The current settings, as the form shows them."""
+        base = {"can_choose": runtime.source.can_choose, "choice": runtime.source.choice,
+                "monitoring": runtime.app is not None}
+        if runtime.source.config is None:
+            return {**base, "editable": False, "reason": (
+                "You are looking at the demo, whose settings are fixed."
+                if runtime.source.choice == DEMO else "Nothing is set up yet.")}
+        try:
+            raw, found = snapshot()
+            form = to_form(raw)
+        except (InventoryError, ConfigFileError) as exc:
+            return {**base, "editable": False, "file": str(runtime.source.config.path),
+                    "reason": f"The device file has a mistake in it. {exc}. Correct it in a text "
+                              "editor, or copy one back from the backups folder beside it."}
+        return {**base, "editable": True, "revision": found.revision, "managed": found.managed,
+                "file": str(runtime.source.config.path), **form}
+
+    @web.put("/api/settings", dependencies=[Depends(require_change)])
+    async def save_settings(form: SettingsForm):
+        """Validate everything, then save and start using it. Problems are reported per field."""
+        if runtime.source.config is None:
+            return problem(409, "The demo's settings cannot be changed. Choose \"Add my own "
+                                "devices\" first.")
+        try:
+            raw, found = await asyncio.to_thread(snapshot)
+            if found.revision != form.revision:
+                raise ChangedError("The device file changed after you opened this page. Reload "
+                                   "the page to see it, then make your change again.")
+            new = apply_form(raw, form)
+            lost = removed_devices(raw, form)
+            if sorted(lost) != sorted(form.confirm_remove):
+                return problem(409, "Removing or renaming a device deletes its stored checks and "
+                                    "alerts. Its incident records are kept.",
+                               "confirm_remove", devices=lost)
+            await runtime.save(new, revision=form.revision,
+                               replace_hand_edited=form.confirm_replace)
+        except SettingsInvalid as exc:
+            return problem(422, "Some fields need attention.", "fields", errors=exc.errors)
+        except HandEditedError as exc:
+            return problem(409, str(exc), "confirm_replace")
+        except ChangedError as exc:
+            return problem(409, str(exc), "changed")
+        except (StartupError, InventoryError) as exc:
+            return problem(422, f"Not saved: {exc}")
+        except ConfigFileError as exc:
+            return problem(500, str(exc))
+        return {"ok": True}

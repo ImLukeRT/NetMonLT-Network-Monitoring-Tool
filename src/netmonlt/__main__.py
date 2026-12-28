@@ -2,19 +2,24 @@
 
 import argparse
 import logging
+import secrets
 import sqlite3
 import sys
+import webbrowser
 from pathlib import Path
 
 import uvicorn
 
 from netmonlt.api import create_app
-from netmonlt.inventory import InventoryError, load_inventory
+from netmonlt.inventory import Inventory, InventoryError, load_inventory
+from netmonlt.paths import user_data_dir
 from netmonlt.probes import IcmpProber, ProbeError, SimulatedProber
 from netmonlt.qos import QosClient
 from netmonlt.qos_sim import SimulatedQosClient
+from netmonlt.runtime import AppSource, Builder, FixedSource, Runtime, StartupError
 from netmonlt.snmp import SimulatedSnmpClient, SnmpClient, SnmpConfigError
 from netmonlt.storage import Database
+from netmonlt.webapp import create_webapp
 from netmonlt.wifi import SimulatedWifiSource
 from netmonlt.wifi_poller import WifiSource
 
@@ -50,94 +55,71 @@ def _real_qos_client(devices):
     return PySnmpQosClient.from_devices(devices)
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="netmonlt", description="Lightweight network monitor")
-    parser.add_argument("--inventory", type=Path, default=DEFAULT_INVENTORY,
-                        help=f"YAML device inventory (default: {DEFAULT_INVENTORY})")
-    parser.add_argument("--db", type=Path, default=None,
-                        help=f"SQLite database file (default: {DEFAULT_DB}, "
-                             f"or {DEFAULT_REAL_DB} in real mode)")
-    parser.add_argument("--host", default="127.0.0.1", help="bind address (default: 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=8000)
-    args = parser.parse_args(argv)
-
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    )
-    try:
-        inventory = load_inventory(args.inventory)
-    except InventoryError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        if not args.inventory.exists():
-            print(
-                f"hint: looked for {args.inventory.resolve()}. Run netmonlt from the repository "
-                "root (where the config/ folder is), or pass --inventory PATH.",
-                file=sys.stderr,
-            )
-        return 2
-
+def prepare(inventory: Inventory) -> dict:
+    """Everything a monitor needs except its database: the prober and any clients. Raises
+    StartupError if this computer cannot do what the inventory asks for."""
+    parts: dict = {}
     if inventory.mode == "real":
         prober = IcmpProber()
         try:
             prober.preflight()
         except ProbeError as exc:
-            print(f"error: {exc}", file=sys.stderr)
-            return 2
-        db_path = args.db or DEFAULT_REAL_DB
+            raise StartupError(str(exc)) from None
     else:
         prober = SimulatedProber()
-        db_path = args.db or DEFAULT_DB
+    parts["prober"] = prober
 
-    snmp_client: SnmpClient | None = None
     if inventory.snmp_devices:
         if inventory.mode == "real":
             try:
-                snmp_client = _real_snmp_client(inventory.snmp_devices)
+                snmp_client: SnmpClient = _real_snmp_client(inventory.snmp_devices)
             except (ImportError, SnmpConfigError) as exc:
-                print(f"error: {exc}", file=sys.stderr)
-                return 2
+                raise StartupError(str(exc)) from None
         else:
             snmp_client = SimulatedSnmpClient()
+        parts["snmp_client"] = snmp_client
 
-    qos_client: QosClient | None = None
     if inventory.qos_devices:
         if inventory.mode == "real":
             try:
-                qos_client = _real_qos_client(inventory.qos_devices)
+                qos_client: QosClient = _real_qos_client(inventory.qos_devices)
             except (ImportError, SnmpConfigError) as exc:
-                print(f"error: {exc}", file=sys.stderr)
-                return 2
+                raise StartupError(str(exc)) from None
         else:
             qos_client = SimulatedQosClient()
+        parts["qos_client"] = qos_client
 
-    wifi_source: WifiSource | None = None
     if inventory.wifi.enabled:
         if inventory.mode == "real":
             from netmonlt.wifi_windows import WindowsWifiSource
 
-            wifi_source = WindowsWifiSource(inventory.wifi)
+            wifi_source: WifiSource = WindowsWifiSource(inventory.wifi)
         else:
             wifi_source = SimulatedWifiSource(inventory.wifi.sim)
+        parts["wifi_source"] = wifi_source
+    return parts
 
+
+def open_monitor(inventory: Inventory, parts: dict, db_path: Path, token: str):
+    """Open the database and build the monitoring app. Returns (app, database)."""
     try:
         db = Database(db_path)
         db.sync_devices(inventory.devices)
     except (sqlite3.Error, OSError) as exc:
-        print(f"error: cannot open database {db_path}: {exc}", file=sys.stderr)
-        return 2
-    kwargs = {} if snmp_client is None else {"snmp_client": snmp_client}
-    if wifi_source is not None:
-        kwargs["wifi_source"] = wifi_source
-    if qos_client is not None:
-        kwargs["qos_client"] = qos_client
-    app = create_app(inventory, db, prober, **kwargs)
-    if inventory.mode == "real":
+        raise StartupError(f"cannot open database {db_path}: {exc}") from None
+    clients = {key: value for key, value in parts.items() if key != "prober"}
+    return create_app(inventory, db, parts["prober"], change_token=token, **clients), db
+
+
+def _announce(inventory: Inventory) -> None:
+    """Say on the console exactly what will be contacted."""
+    real = inventory.mode == "real"
+    if real:
         print("REAL ICMP monitoring is ON. Probing only these configured targets:")
         for device in inventory.devices:
             print(f"  - {device.name} ({device.address})")
-    if snmp_client is not None:
-        if inventory.mode == "real":
+    if inventory.snmp_devices:
+        if real:
             print("REAL SNMPv3 interface polling is ON for these configured devices only:")
             for device in inventory.snmp_devices:
                 cfg = device.snmp
@@ -146,16 +128,16 @@ def main(argv: list[str] | None = None) -> int:
         else:
             names = ", ".join(d.name for d in inventory.snmp_devices)
             print(f"Simulated SNMP interface statistics for: {names}")
-    if qos_client is not None:
-        if inventory.mode == "real":
+    if inventory.qos_devices:
+        if real:
             print("REAL read-only QoS telemetry (SNMPv3) is ON for these configured devices only:")
             for device in inventory.qos_devices:
                 print(f"  - {device.name} ({device.address}, adapter {device.qos.adapter})")
         else:
             names = ", ".join(d.name for d in inventory.qos_devices)
             print(f"Simulated QoS telemetry for: {names}")
-    if wifi_source is not None:
-        if inventory.mode == "real":
+    if inventory.wifi.enabled:
+        if real:
             print(f"REAL Wi-Fi monitoring is ON for this computer's own adapter only "
                   f"(backend {inventory.wifi.backend}, SSID {inventory.wifi.ssid_privacy}). "
                   "No scanning, no other networks.")
@@ -164,9 +146,68 @@ def main(argv: list[str] | None = None) -> int:
                       "will report it as unsupported on this operating system.")
         else:
             print("Simulated Wi-Fi telemetry is ON (no adapter is read).")
-    print(f"NetMonLT ({inventory.mode} mode, {len(inventory.devices)} devices): "
-          f"http://{args.host}:{args.port}")
-    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="netmonlt", description="Lightweight network monitor")
+    parser.add_argument("--app", action="store_true",
+                        help="easy mode: set everything up in the browser and keep your data in "
+                             "your user folder (no --inventory or --db needed)")
+    parser.add_argument("--no-browser", action="store_true",
+                        help="with --app: do not open the browser")
+    parser.add_argument("--settings", action="store_true",
+                        help="add a settings page that can edit the --inventory file "
+                             "(from this computer only)")
+    parser.add_argument("--inventory", type=Path, default=None,
+                        help=f"YAML device inventory (default: {DEFAULT_INVENTORY})")
+    parser.add_argument("--db", type=Path, default=None,
+                        help=f"SQLite database file (default: {DEFAULT_DB}, "
+                             f"or {DEFAULT_REAL_DB} in real mode)")
+    parser.add_argument("--host", default="127.0.0.1", help="bind address (default: 127.0.0.1)")
+    parser.add_argument("--port", type=int, default=8000)
+    args = parser.parse_args(argv)
+    if args.app and (args.inventory or args.db):
+        parser.error("--app keeps its own files, so it cannot be combined with --inventory or --db")
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    token = secrets.token_urlsafe(32)
+    url = f"http://{args.host}:{args.port}"
+    builder = Builder(prepare, open_monitor)
+    if args.app:
+        runtime = Runtime(AppSource(user_data_dir()), builder, token)
+        on_ready = None if args.no_browser else (lambda: webbrowser.open(url))
+        web = create_webapp(runtime, settings=True, on_ready=on_ready)
+        print(f"NetMonLT is starting. Open {url} (your files: {user_data_dir()})")
+        uvicorn.run(web, host=args.host, port=args.port, log_level="warning")
+        return 0
+
+    path = args.inventory or DEFAULT_INVENTORY
+    try:
+        inventory = load_inventory(path)
+    except InventoryError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        if not path.exists():
+            print(
+                f"hint: looked for {path.resolve()}. Run netmonlt from the repository "
+                "root (where the config/ folder is), pass --inventory PATH, or use --app to set "
+                "it up in the browser.",
+                file=sys.stderr,
+            )
+        return 2
+    db_path = args.db or (DEFAULT_REAL_DB if inventory.mode == "real" else DEFAULT_DB)
+    try:
+        app, db = open_monitor(inventory, prepare(inventory), db_path, token)
+    except StartupError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    runtime = Runtime(FixedSource(path, db_path), builder, token, running=(app, db, inventory))
+    web = create_webapp(runtime, settings=args.settings)
+    _announce(inventory)
+    print(f"NetMonLT ({inventory.mode} mode, {len(inventory.devices)} devices): {url}")
+    uvicorn.run(web, host=args.host, port=args.port, log_level="warning")
     return 0
 
 

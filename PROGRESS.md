@@ -5,8 +5,8 @@ Where the work is, so anyone (or a later session) can pick it up.
 | Phase | Status |
 |---|---|
 | 1. README and docs | Done |
-| 2. Easy setup (first run, settings) | Next |
-| 3. Windows app | Not started |
+| 2. Easy setup (first run, settings) | Done |
+| 3. Windows app | Next |
 | 4. Live demo (read-only) | Not started |
 | 5. Alerts by webhook, new-device alerts | Not started |
 | 6. Login and roles | Not started |
@@ -40,3 +40,6 @@ Where the work is, so anyone (or a later session) can pick it up.
 - **Phase 1.** README cut from 1,244 lines to about 120. Every section moved to its own file in
   `docs/` with its content kept. Old repository URLs replaced. The README said 1,459 tests; the
   suite had 1,518. A test now fails if the stated number is wrong.
+- **Phase 2.** `netmonlt --app` sets everything up in the browser; `--settings` adds the same page to
+  a normal run. New: `webapp.py` (outer app), `runtime.py` (swaps the monitor), `settings.py`,
+  `config_file.py`, `access.py`, `paths.py`, and an `alerts:` block for the loss and latency limits.

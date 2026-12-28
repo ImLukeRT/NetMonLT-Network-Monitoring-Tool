@@ -11,3 +11,21 @@ Choices made while building v2, and why. Newest phase last.
   every full run.
 - **The AI-assisted section states plainly that most of the code was written by an AI assistant.**
   It is a portfolio project, and an interviewer will ask.
+
+## Phase 2: setup and settings
+
+- **An outer app wraps the existing one.** `create_app` still builds one unchanging monitor from one
+  inventory. `runtime.py` replaces the whole thing when settings change, which is far simpler to
+  reason about than editing a running monitor, and leaves the existing code and tests alone.
+- **The settings page is off for the command line** unless `--settings` is given, because new
+  features are off by default. `--app` turns it on, because that is what it is for.
+- **The form edits the raw YAML mapping,** not the parsed objects, so blocks it does not show (SNMP,
+  QoS, simulation) survive. The parser is asked about each field, so there is one set of rules.
+- **Hand edits are detected by a checksum in the file's own header.** No extra state file to lose. The
+  cost is that comments are lost when a hand-written file is replaced, so it asks and keeps a
+  backup. Keeping comments would have needed another YAML library.
+- **"3 checks in a row" stays fixed.** Incident reports state that number about past alerts, and
+  making it adjustable would make old reports untrue.
+- **The demo's settings cannot be edited** in app mode: there is no file of the user's to change.
+- **History is keyed by device name** (as before), so renaming loses it. The page says so and asks,
+  rather than hiding it. A device may not take a name whose history belongs to another one.

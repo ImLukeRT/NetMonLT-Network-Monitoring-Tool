@@ -37,6 +37,9 @@ The suite never touches a network, runs a real `ping` or needs an SNMP device. W
   repairs, idempotence, every blocker, and strict real-mode isolation at every layer.
 - **Dashboard:** static checks of the page and its script, plus Chromium tests of the view tabs and
   the documentation workflow (skipped where Node.js, Playwright or Chromium is missing, as in CI).
+- **Settings:** field-by-field errors, every unsafe address, hand-edited and changed files, backups,
+  a failed write, a new monitor that will not start, and who may change what. A Chromium test sets
+  the program up from nothing, makes mistakes and fixes them.
 - **Documentation:** links resolve, and the test count in the README matches the suite.
 
 **What has and hasn't been verified**

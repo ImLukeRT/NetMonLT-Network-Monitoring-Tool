@@ -5,6 +5,7 @@
 **Start here**
 
 - [DEMO.md](DEMO.md): a guided tour of the simulated demo
+- [SETUP.md](SETUP.md): setting it up in the browser, and the settings page
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the parts fit together, and where the code is
 - [LIMITATIONS.md](LIMITATIONS.md): what it does not do
 

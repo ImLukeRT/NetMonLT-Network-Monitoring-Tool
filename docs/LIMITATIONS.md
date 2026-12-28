@@ -31,8 +31,11 @@
 - **Security:** no authentication or HTTPS; incident changes are restricted to the local machine
   (see [INCIDENTS.md](INCIDENTS.md)). In real mode the page lists your device addresses, so keep the
   default `127.0.0.1` binding.
-- **Alerts:** shown and logged only; no notifications. Thresholds are fixed (3 pings, 20% loss,
-  150 ms, 3 confirming checks).
+- **Alerts:** shown and logged only; no notifications. The number of pings per check (3) and
+  of agreeing checks before an alert (3) are fixed; the loss and latency limits can be changed.
+- **Settings page:** SNMP, QoS and simulation profiles are kept but can only be edited in the
+  file. Rewriting a hand-written file loses its comments (a backup is kept). History is stored by
+  device name, so renaming a device starts a new history.
 - **Simulation auto-documentation and auto-resolution** are fictional by design: they demonstrate
   the workflow and are never a substitute for a person's investigation. They cannot be enabled for
   real monitoring. An incident acknowledged before this feature has no documentation until you

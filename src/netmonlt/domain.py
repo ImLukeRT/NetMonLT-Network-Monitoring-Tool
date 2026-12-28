@@ -191,6 +191,14 @@ class IncidentsConfig:
 
 
 @dataclass(frozen=True)
+class AlertsConfig:
+    """When a device that replies still counts as "degraded"."""
+
+    degraded_loss_pct: float = DEGRADED_LOSS_PCT
+    degraded_latency_ms: float = DEGRADED_RTT_MS
+
+
+@dataclass(frozen=True)
 class Device:
     name: str
     address: str
@@ -225,11 +233,11 @@ class CheckResult:
     ping: PingResult
 
 
-def classify(ping: PingResult) -> Status:
+def classify(ping: PingResult, cfg: AlertsConfig = AlertsConfig()) -> Status:  # noqa: B008
     if ping.received == 0:
         return Status.DOWN
-    if ping.loss_pct >= DEGRADED_LOSS_PCT:
+    if ping.loss_pct >= cfg.degraded_loss_pct:
         return Status.DEGRADED
-    if ping.rtt_avg_ms is not None and ping.rtt_avg_ms >= DEGRADED_RTT_MS:
+    if ping.rtt_avg_ms is not None and ping.rtt_avg_ms >= cfg.degraded_latency_ms:
         return Status.DEGRADED
     return Status.UP

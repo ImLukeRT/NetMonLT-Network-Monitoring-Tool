@@ -6,7 +6,7 @@ import time
 from collections.abc import Callable, Sequence
 
 from netmonlt.alerts import process_check
-from netmonlt.domain import CheckResult, Device, classify
+from netmonlt.domain import AlertsConfig, CheckResult, Device, classify
 from netmonlt.probes.base import Prober
 from netmonlt.storage import Database
 
@@ -19,6 +19,7 @@ PROBE_TIMEOUT_S = 10.0
 # A device's newest check is "stale" (and its alerting state unreliable) once it is older than
 # this many poll intervals plus the probe timeout, so one slow cycle isn't mistaken for a gap.
 STALE_AFTER_INTERVALS = 3
+_DEFAULT_ALERTS = AlertsConfig()
 
 
 def stale_after_s(poll_interval_s: float) -> float:
@@ -30,9 +31,10 @@ async def poll_device(
     prober: Prober,
     clock: Callable[[], float] = time.time,
     timeout_s: float = PROBE_TIMEOUT_S,
+    alerts: AlertsConfig = _DEFAULT_ALERTS,
 ) -> CheckResult:
     ping = await asyncio.wait_for(prober.ping(device, PINGS_PER_CHECK), timeout_s)
-    return CheckResult(device=device.name, ts=clock(), status=classify(ping), ping=ping)
+    return CheckResult(device=device.name, ts=clock(), status=classify(ping, alerts), ping=ping)
 
 
 async def poll_once(
@@ -42,6 +44,7 @@ async def poll_once(
     clock: Callable[[], float] = time.time,
     timeout_s: float = PROBE_TIMEOUT_S,
     max_gap_s: float = stale_after_s(5.0),
+    alerts: AlertsConfig = _DEFAULT_ALERTS,
 ) -> list[CheckResult]:
     """Check every device concurrently and store the results.
 
@@ -51,7 +54,8 @@ async def poll_once(
     state machine; a failure there is logged and never stops monitoring.
     """
     outcomes = await asyncio.gather(
-        *(poll_device(d, prober, clock, timeout_s) for d in devices), return_exceptions=True
+        *(poll_device(d, prober, clock, timeout_s, alerts) for d in devices),
+        return_exceptions=True,
     )
     results: list[CheckResult] = []
     for device, outcome in zip(devices, outcomes, strict=True):
@@ -64,7 +68,7 @@ async def poll_once(
         db.record_check(outcome)
         results.append(outcome)
         try:
-            alert = process_check(db, outcome, max_gap_s)
+            alert = process_check(db, outcome, max_gap_s, alerts)
         except Exception:
             log.exception("alert evaluation failed for %s", device.name)
             continue
@@ -75,13 +79,15 @@ async def poll_once(
 
 
 async def run_forever(
-    devices: Sequence[Device], prober: Prober, db: Database, interval_s: float
+    devices: Sequence[Device], prober: Prober, db: Database, interval_s: float,
+    alerts: AlertsConfig = _DEFAULT_ALERTS,
 ) -> None:
     """Poll on a fixed schedule until cancelled."""
     while True:
         started = time.monotonic()
         try:
-            await poll_once(devices, prober, db, max_gap_s=stale_after_s(interval_s))
+            await poll_once(devices, prober, db, max_gap_s=stale_after_s(interval_s),
+                            alerts=alerts)
         except Exception:
             log.exception("polling cycle failed")
         await asyncio.sleep(max(0.0, interval_s - (time.monotonic() - started)))

@@ -65,8 +65,8 @@ alerts** and logged to the console.
   and nothing is alerted twice. A device with no stored state gets a silent baseline. If the last
   check is older than the stale limit, the old state is discarded and re-baselined silently.
   Probe errors never produce alerts.
-- Not included: notifications (email, SMS, webhooks), per-device rules, configurable
-  thresholds and alert pruning. The **Recent alerts** table is an event log and is never edited:
+- Not included: notifications (email, SMS, webhooks), per-device rules and alert pruning. The loss
+  and latency limits can be changed (`alerts:` in the file, or the settings page). The **Recent alerts** table is an event log and is never edited:
   acknowledging and closing happen on incidents (next section), which are built from these alerts.
 
 ### Recent alerts views

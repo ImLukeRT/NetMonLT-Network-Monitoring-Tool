@@ -18,6 +18,7 @@ from netmonlt.domain import (
     SNMP_SECURITY_LEVELS,
     WIFI_BACKENDS,
     WIFI_SSID_PRIVACY,
+    AlertsConfig,
     Device,
     IncidentsConfig,
     QosConfig,
@@ -37,8 +38,9 @@ from netmonlt.qos_adapters import ADAPTERS
 _NAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")  # used in URLs, so keep it URL-safe
 _TOP_KEYS = {
     "mode", "poll_interval_s", "snmp_poll_interval_s", "qos_poll_interval_s",
-    "qos_retention_hours", "quality", "wifi", "incidents", "devices",
+    "qos_retention_hours", "quality", "wifi", "incidents", "alerts", "devices",
 }
+_ALERTS_KEYS = {"degraded_loss_pct", "degraded_latency_ms"}
 _INCIDENTS_KEYS = {
     "enabled", "correlation_window_s", "flapping_recurrences", "operator_actions",
     "simulation_auto_documentation", "simulation_auto_resolve",
@@ -136,6 +138,7 @@ class Inventory:
     incidents: IncidentsConfig = field(default_factory=IncidentsConfig)
     qos_poll_interval_s: float = 30.0
     qos_retention_hours: float = 24.0
+    alerts: AlertsConfig = field(default_factory=AlertsConfig)
 
     @property
     def qos_devices(self) -> tuple[Device, ...]:
@@ -154,17 +157,23 @@ class Inventory:
         return tuple(d for d in self.devices if d.sim.interfaces)
 
 
+def load_yaml(source: Any, path: str | Path) -> Any:
+    """Parse strict YAML from bytes or a binary stream (`path` is only for the error message)."""
+    try:
+        return yaml.load(source, Loader=_StrictLoader)  # noqa: S506 - SafeLoader subclass
+    except yaml.YAMLError as exc:
+        raise InventoryError(f"invalid YAML in {path}: {exc}") from None
+
+
 def load_inventory(path: str | Path) -> Inventory:
     path = Path(path)
     try:
         # Read as a binary stream so PyYAML detects UTF-8/UTF-16 and BOMs (Windows editors and
         # PowerShell redirection write these) and reports bad bytes as a YAML error.
         with path.open("rb") as stream:
-            raw = yaml.load(stream, Loader=_StrictLoader)  # noqa: S506 - SafeLoader subclass
+            raw = load_yaml(stream, path)
     except FileNotFoundError:
         raise InventoryError(f"inventory file not found: {path}") from None
-    except yaml.YAMLError as exc:
-        raise InventoryError(f"invalid YAML in {path}: {exc}") from None
     return parse_inventory(raw)
 
 
@@ -188,6 +197,8 @@ def parse_inventory(raw: Any) -> Inventory:
     quality = _parse_quality(raw.get("quality"))
     wifi = _parse_wifi(raw.get("wifi"), mode)
     incidents = _parse_incidents(raw.get("incidents"), mode)
+
+    alerts = _parse_alerts(raw.get("alerts"))
 
     qos_minimum = REAL_MIN_QOS_INTERVAL_S if mode == "real" else 1.0
     qos_interval = _number(
@@ -219,6 +230,23 @@ def parse_inventory(raw: Any) -> Inventory:
         incidents=incidents,
         qos_poll_interval_s=qos_interval,
         qos_retention_hours=qos_retention,
+        alerts=alerts,
+    )
+
+
+def _parse_alerts(raw: Any) -> AlertsConfig:
+    """The optional `alerts:` block: when a device that replies counts as degraded."""
+    if raw is None:
+        return AlertsConfig()
+    if not isinstance(raw, dict):
+        raise InventoryError("alerts must be a mapping")
+    _reject_unknown(raw, _ALERTS_KEYS, "alerts")
+    defaults = AlertsConfig()
+    return AlertsConfig(
+        degraded_loss_pct=_number(raw.get("degraded_loss_pct", defaults.degraded_loss_pct),
+                                  "alerts.degraded_loss_pct", 1, 100),
+        degraded_latency_ms=_number(raw.get("degraded_latency_ms", defaults.degraded_latency_ms),
+                                    "alerts.degraded_latency_ms", 1, 60_000),
     )
 
 

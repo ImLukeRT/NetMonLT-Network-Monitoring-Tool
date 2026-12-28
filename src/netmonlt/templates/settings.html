@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetMonLT settings</title>
+<link rel="icon" href="data:,">
+<meta name="netmonlt-token" content="{{ token }}">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main>
+  <p class="small" id="back" hidden><a href="/">Back to the dashboard</a></p>
+  <h1>Settings</h1>
+  <p class="muted" id="intro">Loading…</p>
+  <div class="notice bad" id="load-error" role="alert" hidden></div>
+  {% if can_choose %}<p class="small"><a href="/setup">Switch between the demo and my own devices</a></p>{% endif %}
+
+  <form id="form" novalidate hidden>
+    <section class="card" aria-labelledby="h-devices">
+      <h2 id="h-devices">Devices</h2>
+      <p class="muted small" id="devices-help"></p>
+      <div id="devices"></div>
+      <p class="error" id="err-devices" role="alert"></p>
+      <button type="button" id="add">Add a device</button>
+      <button type="button" class="quiet" id="add-self">Add this computer (a safe first test)</button>
+      <datalist id="types"></datalist>
+      <div class="field">
+        <label for="poll_interval_s">Check every (seconds)</label>
+        <input type="text" inputmode="decimal" id="poll_interval_s" aria-describedby="err-poll_interval_s">
+        <p class="error" id="err-poll_interval_s"></p>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="h-quality">
+      <h2 id="h-quality">Network quality grades</h2>
+      <p class="muted small">The highest figure that still earns each grade. Anything above Fair is Poor.
+        These are sensible defaults for a home network, not an official standard.</p>
+      <div class="grid4" id="quality"></div>
+    </section>
+
+    <section class="card" aria-labelledby="h-alerts">
+      <h2 id="h-alerts">Alerts and incidents</h2>
+      <p class="muted small" id="alerts-help"></p>
+      <div class="field">
+        <label for="degraded_loss_pct">Warn when this much of the traffic is lost (%)</label>
+        <input type="text" inputmode="decimal" id="degraded_loss_pct" aria-describedby="err-degraded_loss_pct loss-help">
+        <p class="error" id="err-degraded_loss_pct"></p>
+        <p class="muted small" id="loss-help"></p>
+      </div>
+      <div class="field">
+        <label for="degraded_latency_ms">Warn when replies take longer than (milliseconds)</label>
+        <input type="text" inputmode="decimal" id="degraded_latency_ms" aria-describedby="err-degraded_latency_ms">
+        <p class="error" id="err-degraded_latency_ms"></p>
+      </div>
+      <div class="field">
+        <label for="correlation_minutes">Treat a repeat failure as the same incident for (minutes)</label>
+        <input type="text" inputmode="decimal" id="correlation_minutes" aria-describedby="err-correlation_minutes">
+        <p class="error" id="err-correlation_minutes"></p>
+      </div>
+      <div class="field">
+        <label for="flapping_recurrences">Call it "flapping" after this many repeats</label>
+        <input type="text" inputmode="numeric" id="flapping_recurrences" aria-describedby="err-flapping_recurrences">
+        <p class="error" id="err-flapping_recurrences"></p>
+      </div>
+      <label class="check"><input type="checkbox" id="operator_actions">
+        <span>Let me acknowledge, write up and resolve incidents from this computer</span></label>
+    </section>
+
+    <section class="card" aria-labelledby="h-wifi">
+      <h2 id="h-wifi">This computer's Wi-Fi</h2>
+      <label class="check"><input type="checkbox" id="wifi_enabled">
+        <span>Show this computer's own Wi-Fi signal (Windows only)<br>
+          <span class="muted small">It never looks for other networks, and hides your network's name.</span></span></label>
+    </section>
+    <p class="small muted">Saved in <code id="file"></code></p>
+
+    <div class="savebar"><div>
+      <button type="submit" class="primary" id="save">Save and start monitoring</button>
+      <span id="status" role="status"></span>
+    </div></div>
+    <div class="notice" id="confirm" role="alertdialog" aria-labelledby="confirm-text" tabindex="-1" hidden>
+      <p id="confirm-text"></p>
+      <button type="button" id="confirm-yes">Yes, save</button>
+      <button type="button" id="confirm-no">No, go back</button>
+    </div>
+  </form>
+</main>
+<script src="/static/common.js"></script>
+<script src="/static/settings.js"></script>
+</body>
+</html>

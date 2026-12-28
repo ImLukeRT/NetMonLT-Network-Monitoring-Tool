@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up NetMonLT</title>
+<link rel="icon" href="data:,">
+<meta name="netmonlt-token" content="{{ token }}">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main>
+  <h1>{% if choice %}Demo or your own devices{% else %}Welcome to NetMonLT{% endif %}</h1>
+  <p class="muted">NetMonLT checks whether devices on your network are answering, keeps a history, and
+    tells you when something goes down.</p>
+  {% if problem %}
+  <div class="notice bad" role="alert">
+    <p><b>Monitoring could not start.</b></p>
+    <p>{{ problem }}</p>
+    <p class="small">Your files are in <code>{{ folder }}</code>. Earlier versions of your device list
+      are in its <code>backups</code> folder.</p>
+  </div>
+  {% endif %}
+  <div class="choices">
+    <section class="card">
+      <h2>Try the demo</h2>
+      <p>Seven made-up devices with a scripted outage. Nothing on your network is contacted, and
+        everything is labelled as simulated.</p>
+      {% if choice == "demo" and running %}<p class="small muted">You are using this now.</p>{% endif %}
+      <button type="button" class="{{ '' if choice == 'demo' else 'primary' }}" data-choice="demo">
+        {{ 'Go to the demo' if choice == 'demo' else 'Try the demo' }}</button>
+    </section>
+    <section class="card">
+      <h2>Add my devices</h2>
+      <p>Check devices you own or have permission to monitor. You list each one yourself: NetMonLT
+        never scans your network.</p>
+      {% if choice == "real" and running %}<p class="small muted">You are using this now.</p>{% endif %}
+      <button type="button" data-choice="real">
+        {{ 'Go to my devices' if choice == 'real' else 'Add my devices' }}</button>
+    </section>
+  </div>
+  <p class="error" id="error" role="alert"></p>
+  <p class="small muted">You can switch between the two later. Their histories are kept apart.</p>
+</main>
+<script src="/static/common.js"></script>
+<script src="/static/setup.js"></script>
+</body>
+</html>

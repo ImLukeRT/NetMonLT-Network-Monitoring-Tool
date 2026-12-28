@@ -76,6 +76,10 @@ Design decisions worth knowing:
 - **Gaps are computed on the server,** so "no data" is testable in Python and the browser never
   has to guess.
 
+The monitoring app never changes while it runs. When settings are saved, `runtime.py` checks the
+new inventory, stops the old app and starts a new one in its place. If the new one cannot start, the
+old file and the old app come back.
+
 Status rules: three pings per check; `down` if none reply, `degraded` at 20% loss or more or an
 average of 150 ms or more, otherwise `up`. A device is `stale` when its newest check is older
 than 3 poll intervals plus the 10 s probe timeout.
@@ -87,6 +91,12 @@ config/            devices.sim.yaml, devices.real.example.yaml
 docs/              DEMO.md walkthrough and screenshots
 src/netmonlt/
   __main__.py      CLI entry point
+  webapp.py        outer web app: first-run setup and settings, passes the rest to the monitor
+  runtime.py       runs the monitor and swaps in a new one when settings change
+  settings.py      the settings form: field-by-field checks, form to inventory and back
+  config_file.py   safe rewriting of the YAML file (backup, atomic swap, hand-edit detection)
+  access.py        who may change something: this computer, same site, with the page's token
+  paths.py         the per-user data folder
   inventory.py     YAML loading and validation
   collector.py     polling loop
   alerts.py        alert state machine
@@ -109,7 +119,9 @@ src/netmonlt/
   api.py           FastAPI app
   domain.py        shared types and status rules
   probes/          base.py, simulated.py, icmp.py
-  templates/       dashboard.html (inline JS and SVG)
+  templates/       dashboard.html (inline JS and SVG), setup.html, settings.html
+  static/          CSS and JavaScript of the setup and settings pages
+  demo_devices.yaml  the demo inventory (a copy of config/devices.sim.yaml)
 tests/             pytest suite
 ```
 

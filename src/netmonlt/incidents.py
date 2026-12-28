@@ -32,9 +32,10 @@ from datetime import UTC, datetime
 from typing import Any
 
 from netmonlt.alerts import CONFIRM_CHECKS
-from netmonlt.domain import DEGRADED_LOSS_PCT, DEGRADED_RTT_MS, IncidentsConfig, SimProfile
+from netmonlt.domain import AlertsConfig, IncidentsConfig, SimProfile
 
 # ---- monitoring and review states
+_DEFAULT_ALERTS = AlertsConfig()
 MON_ACTIVE = "active"
 MON_RECOVERED = "recovered"
 MON_UNKNOWN = "unknown"  # imported history: a fault whose recovery was never recorded
@@ -591,7 +592,7 @@ def monitoring_state_phrase(inc: Incident) -> str:
 
 def build_auto_documentation(
     inc: Incident, *, device_type: str = "host", sim: SimProfile | None = None,
-    poll_interval_s: float = 5.0,
+    poll_interval_s: float = 5.0, thresholds: AlertsConfig = _DEFAULT_ALERTS,
 ) -> dict:
     """The AUTO-GENERATED example documentation for a SIMULATED incident. Deterministic, and
     narrative only: every note is an instruction or an explicit example, never a statement that
@@ -599,7 +600,7 @@ def build_auto_documentation(
     copied here: reports always read them live from the stored alerts and checks."""
     steps = (ILLUSTRATIVE_OUTAGE_STEPS.get(device_type, ILLUSTRATIVE_DEFAULT_STEPS)
              if inc.severity == "critical" else ILLUSTRATIVE_DEGRADED_STEPS)
-    cause = known_scenario_cause(inc, sim, poll_interval_s)
+    cause = known_scenario_cause(inc, sim, poll_interval_s, thresholds)
     imported = inc.origin == ORIGIN_IMPORTED
     notes = ["Example note — start with the original alert timeline and the monitoring "
              "evidence in this report: they are the only observed facts here."]
@@ -643,7 +644,8 @@ def auto_resolve_blocker(inc: Incident, *, has_doc: bool, simulated_mode: bool,
 
 
 def known_scenario_cause(
-    inc: Incident, sim: SimProfile | None, poll_interval_s: float
+    inc: Incident, sim: SimProfile | None, poll_interval_s: float,
+    thresholds: AlertsConfig = _DEFAULT_ALERTS,
 ) -> dict | None:
     """The cause the SIMULATOR itself defines for this incident, or None if it defines none.
 
@@ -666,17 +668,18 @@ def known_scenario_cause(
                          f"outage_duration_s={sim.outage_duration_s:g})."),
                 "source": "simulator profile",
             }
-    if sim.loss * 100 >= DEGRADED_LOSS_PCT:
+    if sim.loss * 100 >= thresholds.degraded_loss_pct:
         return {
             "text": (f"The simulator defines {sim.loss * 100:g}% packet loss for this device. "
                      "Random drops against that profile can make its confirmed status change "
                      "between up and degraded."),
             "source": "simulator profile",
         }
-    if sim.rtt_ms >= DEGRADED_RTT_MS:
+    if sim.rtt_ms >= thresholds.degraded_latency_ms:
         return {
             "text": (f"The simulator defines an average latency of {sim.rtt_ms:g} ms for this "
-                     f"device, which is above the {DEGRADED_RTT_MS:g} ms degraded threshold."),
+                     f"device, which is above the {thresholds.degraded_latency_ms:g} ms "
+                     "degraded threshold."),
             "source": "simulator profile",
         }
     return None
@@ -693,6 +696,7 @@ def build_report(
     sim: SimProfile | None = None,
     poll_interval_s: float = 5.0,
     auto_doc: Mapping[str, Any] | None = None,
+    thresholds: AlertsConfig = _DEFAULT_ALERTS,
 ) -> dict:
     """The structured incident write-up. Keys are grouped by provenance:
 
@@ -837,7 +841,7 @@ def build_report(
         stored = auto_doc is not None
         doc = (auto_doc["doc"] if stored else
                build_auto_documentation(inc, device_type=device_type, sim=sim,
-                                        poll_interval_s=poll_interval_s))
+                                        poll_interval_s=poll_interval_s, thresholds=thresholds))
         report["simulated_example"] = {
             "label": AUTO_MARKER,
             "notice": doc["notice"],
