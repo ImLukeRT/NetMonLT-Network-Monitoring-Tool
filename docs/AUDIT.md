@@ -13,13 +13,14 @@ Line numbers are from commit `910fa6b`, the version that was audited.
 | 3 | Medium | A refused account change still changes the password | Fixed |
 | 4 | Medium | An old kind of private address passes the webhook check | Fixed |
 | 5 | Medium | Very large numbers and broken text cause a server error | Fixed |
-| 6 | Medium | Accounts cannot be managed while the demo is in use | Open |
+| 6 | Medium | Accounts cannot be managed while the demo is in use | Fixed |
 | 7 | Medium | No test noticed when three protections were removed | Open |
 | 8 | Low | Several pages still said that there are no accounts | Open |
 | 9 | Low | A webhook could take longer than the documented 10 seconds | Open |
 | 10 | Low | A crash while saving could leave a private file that git would add | Open |
 | 11 | Low | Two unused constants | Open |
 | 12 | Low | A badly set up web server in front makes an operator elsewhere look local | Open |
+| 13 | Medium | A typed password could be lost without a word | Fixed |
 
 **High** means that somebody else could run code or get in. **Medium** means that a feature or a protection
 fails in a situation that can really happen. **Low** means that little harm is possible.
@@ -81,6 +82,8 @@ fails in a situation that can really happen. **Low** means that little harm is p
 - **What:** in app mode with the demo chosen, the settings page stopped before showing the accounts. Accounts apply to the
   demo too, so somebody could be signed in and see no way to manage them.
 - **Reproduce:** run `netmonlt --app`, choose the demo, and open `/settings`.
+- **Fix:** accounts have their own part of the page, shown whatever is being monitored. Test:
+  `test_settings_care_browser.py`.
 
 ### 7. No test noticed when three protections were removed (Medium)
 
@@ -119,6 +122,15 @@ fails in a situation that can really happen. **Low** means that little harm is p
 - **What:** if a web server on the same computer passes on neither the visitor's address nor the original `Host`, a
   signed-in operator elsewhere is treated as being at this computer, so they can also change settings and accounts.
   Without accounts, everybody would be. NetMonLT cannot see the difference.
+
+### 13. A typed password could be lost without a word (Medium)
+
+- **Where:** `static/settings.js:75` and `static/settings.js:234`
+- **What:** SNMP passwords and webhook addresses have their own **Save this one** button. Pressing Enter in the box, or the
+  page's main **Save** button, saved the rest, left the page and dropped what was typed.
+- **Reproduce:** type a webhook address and press Enter. The dashboard opens, and the address was not stored.
+- **Fix:** Enter saves that one value, and the page will not save while something typed is still waiting. Test:
+  `test_settings_care_browser.py`.
 
 ## What was tried and held
 

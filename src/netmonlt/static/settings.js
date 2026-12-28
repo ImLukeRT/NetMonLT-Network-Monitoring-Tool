@@ -71,6 +71,11 @@ function drawQuality(values) {
   $("quality").replaceChildren(...cells);
 }
 
+// Enter in a box with its own button presses that button, instead of saving the whole page.
+function onEnter(input, button) {
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); button.click(); } });
+}
+
 // ---- secrets: each is saved on its own, and never comes back from the server
 function secretRow(secret, store) {
   const id = "secret-" + secret.name;
@@ -94,6 +99,7 @@ function secretRow(secret, store) {
     } catch (e) { state.textContent = e.message; }
     button.disabled = false;
   });
+  onEnter(input, button);
   return el("div", { class: "field" }, el("label", { for: id }, secret.label), input, state, button);
 }
 
@@ -182,10 +188,7 @@ $("account-add").addEventListener("click", () => {
     loadAccounts();
   });
 });
-// Enter in these boxes adds the account instead of saving the whole page
-for (const id of ["account-name", "account-password"]) {
-  $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("account-add").click(); } });
-}
+for (const id of ["account-name", "account-password"]) onEnter($(id), $("account-add"));
 
 // ---- errors
 function clearErrors() {
@@ -234,6 +237,14 @@ function ask(text, extra) {
 async function save() {
   clearErrors();
   $("confirm").hidden = true;
+  const typed = [...document.querySelectorAll('input[type="password"]')].find((i) => i.value);
+  if (typed) {  // saving leaves this page, and it would be lost
+    $("status").textContent = typed.id === "account-password"
+      ? "You started adding a person. Choose \"Add account\", or empty the password box."
+      : "You typed a password or address that is not saved yet. Choose \"Save this one\" under it, or empty the box.";
+    typed.focus();
+    return;
+  }
   $("save").disabled = true;
   $("status").textContent = "Saving…";
   try {
@@ -272,6 +283,7 @@ async function load() {
     return;
   }
   $("back").hidden = !data.monitoring;
+  if (data.accounts) loadAccounts();  // whatever is monitored, the demo included
   if (!data.editable) {
     $("intro").textContent = data.reason;
     return;
@@ -306,7 +318,6 @@ async function load() {
   drawQuality(data.quality);
   drawDevices();
   if (data.monitoring) $("save").textContent = "Save";
-  if (data.accounts) loadAccounts();
   $("form").hidden = false;
 }
 load();
