@@ -97,6 +97,10 @@ src/netmonlt/
   config_file.py   safe rewriting of the YAML file (backup, atomic swap, hand-edit detection)
   access.py        who may change something: this computer, same site, with the page's token
   paths.py         the per-user data folder
+  desktop.py       the desktop app: free port, browser, tray icon, pause
+  desktop_icon.py  the icon, drawn in code
+  only_copy.py     one running copy per data folder
+  secret_store.py  secrets from the environment or the system's protected store
   inventory.py     YAML loading and validation
   collector.py     polling loop
   alerts.py        alert state machine
@@ -122,6 +126,7 @@ src/netmonlt/
   templates/       dashboard.html (inline JS and SVG), setup.html, settings.html
   static/          CSS and JavaScript of the setup and settings pages
   demo_devices.yaml  the demo inventory (a copy of config/devices.sim.yaml)
+packaging/         PyInstaller recipe for the Windows app, and a check of the built program
 tests/             pytest suite
 ```
 

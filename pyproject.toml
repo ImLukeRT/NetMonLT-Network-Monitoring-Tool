@@ -1,6 +1,6 @@
 [project]
 name = "netmonlt"
-version = "0.1.0"
+version = "2.0.0"
 description = "Lightweight network monitoring platform with a simulated-device demo mode"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -14,19 +14,33 @@ dependencies = [
 [project.scripts]
 netmonlt = "netmonlt.__main__:main"
 
+[project.gui-scripts]
+netmonlt-app = "netmonlt.desktop:main"
+
 [project.optional-dependencies]
 snmp = [
     "cryptography>=42",
     "pysnmp>=7.1,<8",
 ]
+# The desktop app: a tray icon, and secrets kept in Windows Credential Manager.
+desktop = [
+    "keyring>=25",
+    "pillow>=11",
+    "pystray>=0.19.5",
+]
 
 [dependency-groups]
+build = [
+    "pyinstaller>=6.11",
+]
 dev = [
     "pytest>=8",
     "httpx2>=2.0",
     "ruff>=0.6",
     "pysnmp>=7.1,<8",
     "cryptography>=42",
+    "keyring>=25",
+    "pillow>=11",
 ]
 
 [build-system]

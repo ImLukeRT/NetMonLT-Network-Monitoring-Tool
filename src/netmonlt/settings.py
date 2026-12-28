@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from netmonlt import inventory as inv
 from netmonlt.alerts import CONFIRM_CHECKS
 from netmonlt.collector import PINGS_PER_CHECK
+from netmonlt.snmp import credential_env_names
 
 MAX_DEVICES = 200
 DEVICE_TYPES = (
@@ -78,6 +79,18 @@ def _effective(raw: dict) -> inv.Inventory:
         return inv.parse_inventory(raw)
     placeholder = {"name": "none", "address": "127.0.0.1", "authorized": True}
     return inv.parse_inventory({**raw, "devices": [placeholder]})
+
+
+def needed_secrets(raw: dict) -> list[dict[str, str]]:
+    """The secrets the file refers to, as {name, label}. Only these can be stored from the page."""
+    kinds = {"_USER": "user name", "_AUTH_KEY": "authentication key", "_PRIV_KEY": "privacy key"}
+    found = {}
+    current = _effective(raw)
+    for device in current.snmp_devices if current.mode == "real" else ():
+        for name in credential_env_names(device.snmp):
+            kind = next(text for end, text in kinds.items() if name.endswith(end))
+            found.setdefault(name, f"SNMPv3 {kind} for {device.name}")
+    return [{"name": name, "label": label} for name, label in found.items()]
 
 
 def operator_actions_on(inventory: inv.Inventory) -> bool:

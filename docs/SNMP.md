@@ -87,7 +87,8 @@ the whole MIB tree).
 - **SNMPv3 only.** SNMPv1/v2c (a clear-text community string) is not supported, and `community`,
   `user`, `auth_key`, `priv_key` or `password` in the inventory are rejected with an explanation.
   MD5 and DES are refused as weak. `noAuthNoPriv` is not available.
-- **Credentials live only in environment variables and in memory.** They are never written to the
+- **Credentials live only in environment variables (or, in the Windows app, Windows Credential
+  Manager) and in memory.** An environment variable takes priority. They are never written to the
   database, the API, the dashboard, error messages or the log, and `repr()` of the client and the
   credentials shows nothing sensitive. Only variable *names* appear in messages.
 - **Only configured, authorised, single-host devices** are ever contacted, checked again inside the

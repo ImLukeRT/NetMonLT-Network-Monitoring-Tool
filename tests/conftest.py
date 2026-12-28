@@ -4,6 +4,13 @@ from netmonlt.domain import Device, SimProfile
 from netmonlt.storage import Database
 
 
+@pytest.fixture(autouse=True)
+def _no_system_password_store(monkeypatch, tmp_path_factory):
+    """No test reads or writes this computer's real password store or data folder."""
+    monkeypatch.setattr("netmonlt.secret_store._backend", lambda: None)
+    monkeypatch.setenv("NETMONLT_HOME", str(tmp_path_factory.mktemp("home")))
+
+
 @pytest.fixture
 def db():
     database = Database(":memory:")

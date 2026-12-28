@@ -112,6 +112,7 @@ def run_subprocess(argv: list[str], timeout_s: float) -> RunResult:
         timeout=timeout_s,
         env=env,
         check=False,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),  # no window flashing up
     )
     text = proc.stdout.decode("utf-8", errors="replace") + proc.stderr.decode("utf-8", "replace")
     return RunResult(proc.returncode, text)

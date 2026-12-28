@@ -14,6 +14,7 @@
   <h1>Settings</h1>
   <p class="muted" id="intro">Loading…</p>
   <div class="notice bad" id="load-error" role="alert" hidden></div>
+  <div class="notice bad" id="problem" role="alert" hidden></div>
   {% if can_choose %}<p class="small"><a href="/setup">Switch between the demo and my own devices</a></p>{% endif %}
 
   <form id="form" novalidate hidden>
@@ -65,6 +66,12 @@
       </div>
       <label class="check"><input type="checkbox" id="operator_actions">
         <span>Let me acknowledge, write up and resolve incidents from this computer</span></label>
+    </section>
+
+    <section class="card" aria-labelledby="h-secrets" id="secrets-card" hidden>
+      <h2 id="h-secrets">SNMP passwords</h2>
+      <p class="muted small" id="secrets-help"></p>
+      <div id="secrets"></div>
     </section>
 
     <section class="card" aria-labelledby="h-wifi">

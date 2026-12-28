@@ -17,6 +17,13 @@ and SQLite) with a plain HTML, JavaScript and SVG dashboard: no framework and no
 
 ## Quick start
 
+**On Windows, without a terminal:** download `NetMonLT.exe` from
+[Releases](https://github.com/ImLukeRT/NetMonLT-Network-Monitoring-Tool/releases) and double-click
+it (from version 2.0.0). Your browser opens with a setup page. [WINDOWS_APP.md](docs/WINDOWS_APP.md) explains the
+Windows warning you will see and how to check the file.
+
+**From the source code:**
+
 You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/) (on Windows:
 `winget install astral-sh.uv`).
 
@@ -65,6 +72,7 @@ details. If you prefer a file, copy `config/devices.real.example.yaml` to
 |---|---|
 | Guided demo | [DEMO.md](docs/DEMO.md) |
 | Setting it up in the browser | [SETUP.md](docs/SETUP.md) |
+| The Windows app | [WINDOWS_APP.md](docs/WINDOWS_APP.md) |
 | How it works and where the code is | [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Reachability, alerts and the latency chart | [MONITORING.md](docs/MONITORING.md) |
 | Incidents and write-ups | [INCIDENTS.md](docs/INCIDENTS.md) |
@@ -80,8 +88,8 @@ details. If you prefer a file, copy `config/devices.real.example.yaml` to
 - **Real monitoring is opt-in.** The default inventory is simulated and touches no network.
 - **It listens on this computer only** (`127.0.0.1`) unless you change it, and incidents can only
   be changed from this computer, with a per-run token that other websites cannot read.
-- **Secrets stay out of files.** SNMPv3 credentials come from environment variables and are never
-  written to the inventory, database, log or API. SNMPv1/v2c, MD5 and DES are not supported.
+- **Secrets stay out of files.** SNMPv3 credentials come from environment variables or Windows
+  Credential Manager and are never written to a file, the database, the log or an API response. SNMPv1/v2c, MD5 and DES are not supported.
 - **Untrusted text stays text.** Notes and device data are length-limited, stored with
   parameterised SQL and drawn without HTML.
 
@@ -105,7 +113,7 @@ uv run ruff check .
 uv run pytest -q
 ```
 
-1619 automated tests run with lint on Ubuntu and Windows in CI. They never touch a network. The
+1659 automated tests run with lint on Ubuntu and Windows in CI. They never touch a network. The
 browser tests need Node.js, Playwright and Chromium, and are skipped where those are missing.
 
 ## AI-assisted development

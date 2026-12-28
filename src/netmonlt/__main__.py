@@ -12,6 +12,7 @@ import uvicorn
 
 from netmonlt.api import create_app
 from netmonlt.inventory import Inventory, InventoryError, load_inventory
+from netmonlt.only_copy import OnlyCopy
 from netmonlt.paths import user_data_dir
 from netmonlt.probes import IcmpProber, ProbeError, SimulatedProber
 from netmonlt.qos import QosClient
@@ -177,11 +178,27 @@ def main(argv: list[str] | None = None) -> int:
     url = f"http://{args.host}:{args.port}"
     builder = Builder(prepare, open_monitor)
     if args.app:
-        runtime = Runtime(AppSource(user_data_dir()), builder, token)
-        on_ready = None if args.no_browser else (lambda: webbrowser.open(url))
-        web = create_webapp(runtime, settings=True, on_ready=on_ready)
-        print(f"NetMonLT is starting. Open {url} (your files: {user_data_dir()})")
-        uvicorn.run(web, host=args.host, port=args.port, log_level="warning")
+        folder = user_data_dir()
+        lock = OnlyCopy(folder)
+        try:
+            if not lock.acquire():
+                port = lock.other_copy()
+                where = f" at http://127.0.0.1:{port}" if port else ""
+                print(f"error: NetMonLT is already running{where}, and two copies cannot share "
+                      f"{folder}. Close the other one first.", file=sys.stderr)
+                return 2
+        except OSError as exc:
+            print(f"error: cannot use {folder}: {exc}", file=sys.stderr)
+            return 2
+        try:
+            lock.announce(args.port)
+            runtime = Runtime(AppSource(folder), builder, token)
+            on_ready = None if args.no_browser else (lambda: webbrowser.open(url))
+            web = create_webapp(runtime, settings=True, on_ready=on_ready)
+            print(f"NetMonLT is starting. Open {url} (your files: {folder})")
+            uvicorn.run(web, host=args.host, port=args.port, log_level="warning")
+        finally:
+            lock.release()
         return 0
 
     path = args.inventory or DEFAULT_INVENTORY

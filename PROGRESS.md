@@ -6,8 +6,8 @@ Where the work is, so anyone (or a later session) can pick it up.
 |---|---|
 | 1. README and docs | Done |
 | 2. Easy setup (first run, settings) | Done |
-| 3. Windows app | Next |
-| 4. Live demo (read-only) | Not started |
+| 3. Windows app | Done |
+| 4. Live demo (read-only) | Next |
 | 5. Alerts by webhook, new-device alerts | Not started |
 | 6. Login and roles | Not started |
 | 7. Security checks | Not started |
@@ -43,3 +43,7 @@ Where the work is, so anyone (or a later session) can pick it up.
 - **Phase 2.** `netmonlt --app` sets everything up in the browser; `--settings` adds the same page to
   a normal run. New: `webapp.py` (outer app), `runtime.py` (swaps the monitor), `settings.py`,
   `config_file.py`, `access.py`, `paths.py`, and an `alerts:` block for the loss and latency limits.
+- **Phase 3.** `desktop.py` is the app (`netmonlt-app`, or `NetMonLT.exe`). PyInstaller recipe and a
+  check of the built program in `packaging/`. `.github/workflows/windows-app.yml` builds and checks it
+  on Windows, and makes a draft release for a version tag. No tag has been pushed. Secrets can be
+  kept in Windows Credential Manager through `secret_store.py`. Version is now 2.0.0.

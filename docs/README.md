@@ -6,6 +6,7 @@
 
 - [DEMO.md](DEMO.md): a guided tour of the simulated demo
 - [SETUP.md](SETUP.md): setting it up in the browser, and the settings page
+- [WINDOWS_APP.md](WINDOWS_APP.md): the Windows program: download, tray icon, checksum, building
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the parts fit together, and where the code is
 - [LIMITATIONS.md](LIMITATIONS.md): what it does not do
 

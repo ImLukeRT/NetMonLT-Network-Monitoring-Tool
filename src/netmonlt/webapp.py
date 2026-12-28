@@ -11,12 +11,14 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from netmonlt import __version__, secret_store
 from netmonlt.access import is_local_request, refuse_unsafe_change
 from netmonlt.config_file import (
     ChangedError,
@@ -26,7 +28,15 @@ from netmonlt.config_file import (
 )
 from netmonlt.inventory import InventoryError
 from netmonlt.runtime import DEMO, REAL, Runtime, StartupError
-from netmonlt.settings import SettingsForm, SettingsInvalid, apply_form, removed_devices, to_form
+from netmonlt.secret_store import MAX_SECRET_LENGTH, SecretStoreError
+from netmonlt.settings import (
+    SettingsForm,
+    SettingsInvalid,
+    apply_form,
+    needed_secrets,
+    removed_devices,
+    to_form,
+)
 
 _HERE = Path(__file__).parent
 TEMPLATES = Jinja2Templates(directory=str(_HERE / "templates"))
@@ -39,6 +49,12 @@ class SetupBody(BaseModel):
     choice: Literal["demo", "real"]
 
 
+class SecretBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    name: str = Field(max_length=80)
+    value: str = Field(max_length=MAX_SECRET_LENGTH)  # empty: remove it
+
+
 class _Monitor:
     """Passes a request to the monitoring app, or explains that there isn't one yet."""
 
@@ -49,6 +65,7 @@ class _Monitor:
         app: ASGIApp | None = self._runtime.app
         if app is not None:
             scope["netmonlt_settings"] = self._settings and is_local_request(Request(scope))
+            scope["netmonlt_paused"] = self._runtime.paused
             await app(scope, receive, send)
             return
         path = scope["path"]
@@ -82,6 +99,18 @@ def create_webapp(
 
     web = FastAPI(lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
     web.mount("/static", StaticFiles(directory=str(_HERE / "static")), name="static")
+
+    @web.exception_handler(RequestValidationError)
+    async def invalid(_: Request, exc: RequestValidationError):
+        """Say what is wrong, but never repeat the value: it may be a password."""
+        return JSONResponse({"detail": [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]}
+                                        for e in exc.errors()]}, 422)
+
+    @web.get("/api/app", include_in_schema=False)
+    def identity():
+        """How a second copy recognises that this port already belongs to NetMonLT."""
+        return {"app": "NetMonLT", "version": __version__}
+
     if settings:
         _add_settings(web, runtime)
     web.mount("/", _Monitor(runtime, settings))
@@ -111,6 +140,11 @@ def _add_settings(web: FastAPI, runtime: Runtime) -> None:
         """(raw mapping, snapshot) of the editable file; an empty start if there is none yet."""
         found = runtime.source.config.read()
         return found.raw if found.raw is not None else empty_real_inventory(), found
+
+    def explain(secrets: list[dict]) -> str | None:
+        if runtime.problem and any(s["source"] is None for s in secrets):
+            return 'Some SNMP passwords are missing. Enter them under "SNMP passwords" below.'
+        return runtime.problem
 
     @web.get("/setup", response_class=HTMLResponse)
     def setup_page(request: Request):
@@ -149,12 +183,14 @@ def _add_settings(web: FastAPI, runtime: Runtime) -> None:
         try:
             raw, found = snapshot()
             form = to_form(raw)
+            secrets = [{**s, "source": secret_store.source(s["name"])} for s in needed_secrets(raw)]
         except (InventoryError, ConfigFileError) as exc:
             return {**base, "editable": False, "file": str(runtime.source.config.path),
                     "reason": f"The device file has a mistake in it. {exc}. Correct it in a text "
                               "editor, or copy one back from the backups folder beside it."}
         return {**base, "editable": True, "revision": found.revision, "managed": found.managed,
-                "file": str(runtime.source.config.path), **form}
+                "file": str(runtime.source.config.path), "problem": explain(secrets),
+                "secrets": secrets, "secret_store": secret_store.store_label(), **form}
 
     @web.put("/api/settings", dependencies=[Depends(require_change)])
     async def save_settings(form: SettingsForm):
@@ -186,3 +222,26 @@ def _add_settings(web: FastAPI, runtime: Runtime) -> None:
         except ConfigFileError as exc:
             return problem(500, str(exc))
         return {"ok": True}
+
+    @web.put("/api/settings/secret", dependencies=[Depends(require_change)])
+    async def save_secret(body: SecretBody):
+        """Keep one secret in the system's protected store. It is never sent back or logged."""
+        if runtime.source.config is None:
+            return problem(409, "The demo uses no secrets.")
+        try:
+            raw, _ = await asyncio.to_thread(snapshot)
+            known = {s["name"] for s in needed_secrets(raw)}
+        except (InventoryError, ConfigFileError) as exc:
+            return problem(422, str(exc))
+        if body.name not in known:
+            return problem(422, "Your device file does not use a secret with that name.")
+        if secret_store.source(body.name) == secret_store.FROM_ENVIRONMENT:
+            return problem(409, "This one is set by an environment variable, which takes priority. "
+                                "Change it there.")
+        try:
+            await asyncio.to_thread(secret_store.put, body.name, body.value)
+        except SecretStoreError as exc:
+            return problem(409, f"Not saved: {exc}")
+        await runtime.restart()
+        now = [{**s, "source": secret_store.source(s["name"])} for s in needed_secrets(raw)]
+        return {"ok": True, "source": secret_store.source(body.name), "problem": explain(now)}

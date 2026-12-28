@@ -40,6 +40,7 @@ WLANAPI_TIMEOUT_S = 8.0
 NETSH_TIMEOUT_S = 8.0
 MAX_OUTPUT_BYTES = 256 * 1024  # a runaway tool cannot make us read forever
 MAX_INTERFACES = 16
+WIFI_HELPER_FLAG = "--wifi-helper"  # understood by desktop.py
 _PACKAGE_ROOT = str(Path(__file__).resolve().parents[1])
 
 
@@ -89,7 +90,11 @@ class WindowsWifiSource:
         self._backend = config.backend
         self._platform = platform
         self._runner = runner
-        self._python = python or sys.executable
+        # The packaged Windows app has no Python to run, so it starts itself as the helper.
+        if python is None and getattr(sys, "frozen", False):
+            self._helper = [sys.executable, WIFI_HELPER_FLAG]
+        else:
+            self._helper = [python or sys.executable, "-m", "netmonlt.wifi_wlanapi"]
         self._netsh_path = netsh_path
         # A small dedicated pool: queries never wait behind (or starve) other work.
         self._executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="netmonlt-wifi")
@@ -114,8 +119,7 @@ class WindowsWifiSource:
 
     # ---- native API, in a child process
     def _via_wlanapi(self) -> WifiReading:
-        argv = [self._python, "-m", "netmonlt.wifi_wlanapi"]
-        result = self._run(argv, WLANAPI_TIMEOUT_S)
+        result = self._run(list(self._helper), WLANAPI_TIMEOUT_S)
         try:
             payload = json.loads(result.stdout.decode("utf-8", errors="replace").strip() or "x")
         except ValueError:

@@ -206,7 +206,7 @@ def create_app(
         return response
 
     @app.get("/api/devices")
-    def list_devices():
+    def list_devices(request: Request):
         # Ages are computed here, with the server's clock, so a browser with a skewed clock (or
         # a dashboard opened from another machine) can't hide stale data.
         now = clock()
@@ -219,6 +219,7 @@ def create_app(
             "poll_interval_s": inventory.poll_interval_s,
             "server_time": now,
             "stale_after_s": stale_after_s,
+            "paused": bool(request.scope.get("netmonlt_paused")),
             "devices": devices,
         }
 

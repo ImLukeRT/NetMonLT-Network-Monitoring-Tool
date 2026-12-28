@@ -19,6 +19,7 @@
     <p>{{ problem }}</p>
     <p class="small">Your files are in <code>{{ folder }}</code>. Earlier versions of your device list
       are in its <code>backups</code> folder.</p>
+    {% if choice == "real" %}<p><a href="/settings">Open Settings to fix it</a></p>{% endif %}
   </div>
   {% endif %}
   <div class="choices">

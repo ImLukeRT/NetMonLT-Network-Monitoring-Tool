@@ -284,6 +284,8 @@
     {% if show_settings %}<a class="settings-link" href="/settings">Settings</a>{% endif %}
   </p>
   <div id="error" role="status"></div>
+  <div id="paused" class="inc-banner" role="status" hidden>Monitoring is paused, so nothing is being checked.
+    To carry on, choose "Resume monitoring" from the NetMonLT icon in the taskbar.</div>
   <div class="summary" id="summary"></div>
   <div class="wrap">
     <table>
@@ -684,6 +686,7 @@ function tickAges() {
 
 function render(data) {
   const counts = {up: 0, degraded: 0, down: 0, stale: 0, unknown: 0};
+  document.getElementById("paused").hidden = !data.paused;
   rows.replaceChildren();
   for (const d of data.devices) {
     // A stale device keeps its last status in the API, but must not look current here.

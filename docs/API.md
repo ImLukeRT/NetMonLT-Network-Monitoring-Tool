@@ -26,4 +26,6 @@ Every endpoint is read-only JSON except the incident operator actions listed las
 | `POST /api/incidents/{id}/acknowledge`, `/notes`, `/resolve`, `/reopen`, `PUT /api/incidents/{id}/report` | Operator actions (JSON bodies; unknown fields rejected). Local machine only, with the page's token (see [INCIDENTS.md](INCIDENTS.md)); 403 otherwise, 409 for a transition that is not allowed, 422 for invalid input. No endpoint deletes anything. Resolving a historical "recovery unknown" incident needs `"confirm_unknown_recovery": true`. |
 | `GET /healthz` | `{"ok": true}` |
 | `POST /api/setup` | With `--app` only: `{"choice": "demo"}` or `{"choice": "real"}`. |
+| `PUT /api/settings/secret` | With the settings page only: keep one SNMPv3 secret in the system's protected store. Only names the device file uses are accepted, and the value is never sent back. |
+| `GET /api/app` | `{"app": "NetMonLT", "version": ...}`: how a second copy recognises the first. |
 | `GET /api/settings`, `PUT /api/settings` | With `--app` or `--settings` only: the settings form's values, and saving them. 422 with `errors` by field; 409 with `code` `changed`, `confirm_replace` or `confirm_remove` when a person has to decide. Both are for this computer only. |

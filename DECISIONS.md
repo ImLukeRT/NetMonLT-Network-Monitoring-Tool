@@ -29,3 +29,22 @@ Choices made while building v2, and why. Newest phase last.
 - **The demo's settings cannot be edited** in app mode: there is no file of the user's to change.
 - **History is keyed by device name** (as before), so renaming loses it. The page says so and asks,
   rather than hiding it. A device may not take a name whose history belongs to another one.
+
+## Phase 3: Windows app
+
+- **One file, not an installer.** Nothing to install or uninstall, and no administrator rights. The
+  cost is a slightly slower start, and it cannot add itself to the Start menu.
+- **The browser is the window.** The dashboard already exists there. A tray icon supplies what a
+  browser tab cannot: pause and quit.
+- **It listens on this computer only,** with no option to change that. The command line still has one.
+- **The port is claimed before the server starts** and handed over, so nothing can slip in between.
+- **One copy per data folder,** held by a file lock, because two monitors writing one database would
+  record everything twice.
+- **Only the system's own password stores are trusted.** `keyring` can also pick plain-text backends,
+  which would break the promise that secrets are not in files.
+- **Releases are created as drafts.** Pushing a tag builds and checks the program, but a person
+  publishes it.
+- **Not code-signed.** A certificate costs money. The documentation explains the warning and the
+  checksum, and says what a checksum does not prove.
+- **Validation errors never repeat what was typed.** FastAPI's default answer echoes the rejected
+  value, which a test showed would have included an SNMP password.

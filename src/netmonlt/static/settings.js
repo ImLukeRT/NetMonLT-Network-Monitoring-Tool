@@ -69,6 +69,37 @@ function drawQuality(values) {
   $("quality").replaceChildren(...cells);
 }
 
+// ---- secrets: each is saved on its own, and never comes back from the server
+function secretRow(secret, store) {
+  const id = "secret-" + secret.name;
+  const input = el("input", { type: "password", id, autocomplete: "off", maxLength: 1024,
+                              disabled: !store || secret.source === "environment" });
+  const state = el("p", { class: "small muted" });
+  const describe = (source, extra) => {
+    state.textContent = (source === "environment" ? "Set by the environment variable " + secret.name + "."
+      : source === "store" ? "Stored. Type a new one to replace it, or save it empty to remove it."
+      : store ? "Not set yet." : "Not set. Set the environment variable " + secret.name + " before starting NetMonLT.")
+      + (extra ? " " + extra : "");
+  };
+  describe(secret.source);
+  const button = el("button", { type: "button", disabled: input.disabled }, "Save this one");
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    try {
+      const { ok, body } = await send("PUT", "/api/settings/secret", { name: secret.name, value: input.value });
+      if (ok) { input.value = ""; describe(body.source, body.problem || ""); showProblem(body.problem); }
+      else state.textContent = body.detail;
+    } catch (e) { state.textContent = e.message; }
+    button.disabled = false;
+  });
+  return el("div", { class: "field" }, el("label", { for: id }, secret.label), input, state, button);
+}
+
+function showProblem(problem) {
+  $("problem").hidden = !problem;
+  $("problem").textContent = problem ? "Monitoring is not running. " + problem : "";
+}
+
 // ---- errors
 function clearErrors() {
   for (const p of document.querySelectorAll("#form .error")) p.textContent = "";
@@ -174,6 +205,12 @@ async function load() {
   $("operator_actions").checked = data.operator_actions;
   $("wifi_enabled").checked = data.wifi_enabled;
   $("file").textContent = data.file;
+  showProblem(data.problem);
+  $("secrets-card").hidden = !data.secrets.length;
+  $("secrets-help").textContent = data.secret_store
+    ? "Kept in " + data.secret_store + ", not in any file, and never shown again."
+    : "This computer has no protected place for NetMonLT to keep them.";
+  $("secrets").replaceChildren(...data.secrets.map((s) => secretRow(s, data.secret_store)));
   drawQuality(data.quality);
   drawDevices();
   if (data.monitoring) $("save").textContent = "Save";

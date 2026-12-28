@@ -128,6 +128,7 @@ class Runtime:
         self.source = source
         self.token = token
         self.problem: str | None = None
+        self.paused = False
         self.app, self._db, self.inventory = running or (None, None, None)
         self._builder = builder
         self._context: Any = None
@@ -160,6 +161,30 @@ class Runtime:
                 # Their own file may be broken. Say so; the page offers a way back.
                 self.problem = str(exc)
                 log.error("could not switch from %s to %s: %s", previous, choice, exc)
+
+    async def restart(self) -> None:
+        """Start again from the same settings, for example after a missing secret was stored."""
+        async with self._lock:
+            await self._leave()
+            try:
+                await self._start_from_source()
+            except (InventoryError, StartupError) as exc:
+                self.problem = str(exc)
+                log.error("monitoring did not start: %s", exc)
+
+    async def set_paused(self, paused: bool) -> None:
+        """Stop or resume measuring. While paused the dashboard still shows the history, and
+        nothing is contacted. Resuming after a long pause raises no alerts about the gap."""
+        async with self._lock:
+            if paused == self.paused:
+                return
+            self.paused = paused
+            if self.app is None:
+                return
+            if paused:
+                await self._stop_tasks()
+            else:
+                await self._enter()
 
     async def save(self, raw: dict, *, revision: str, replace_hand_edited: bool) -> None:
         """Write new settings and run them. On any failure the old settings are still running."""
@@ -195,14 +220,20 @@ class Runtime:
         await self._enter()
 
     async def _enter(self) -> None:
+        if self.paused:
+            return
         self._context = self.app.router.lifespan_context(self.app)
         await self._context.__aenter__()
 
-    async def _leave(self) -> None:
-        context, db = self._context, self._db
-        self.app = self._db = self.inventory = self._context = None
+    async def _stop_tasks(self) -> None:
+        context, self._context = self._context, None
         if context is not None:
             await context.__aexit__(None, None, None)
+
+    async def _leave(self) -> None:
+        db = self._db
+        self.app = self._db = self.inventory = None
+        await self._stop_tasks()
         if db is not None:
             with contextlib.suppress(sqlite3.Error):
                 db.close()

@@ -40,6 +40,8 @@ The suite never touches a network, runs a real `ping` or needs an SNMP device. W
 - **Settings:** field-by-field errors, every unsafe address, hand-edited and changed files, backups,
   a failed write, a new monitor that will not start, and who may change what. A Chromium test sets
   the program up from nothing, makes mistakes and fixes them.
+- **Desktop app:** busy ports, one copy at a time, pausing, the tray menu (with a stand-in for the
+  tray library), start-up problems, and secrets never appearing in files, logs or answers.
 - **Documentation:** links resolve, and the test count in the README matches the suite.
 
 **What has and hasn't been verified**

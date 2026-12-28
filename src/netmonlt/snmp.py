@@ -10,7 +10,6 @@ Security rules this module enforces:
 """
 
 import math
-import os
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -18,6 +17,7 @@ from typing import Protocol
 
 from netmonlt.domain import Device, SimInterface, SnmpConfig
 from netmonlt.ifstats import InterfaceReading, InterfaceSnapshot
+from netmonlt.secret_store import Secrets
 
 # Why a poll failed. Stable codes, shown in the API and the dashboard.
 CATEGORY_TIMEOUT = "timeout"
@@ -86,8 +86,9 @@ def credential_env_names(config: SnmpConfig) -> list[str]:
 def load_credentials(
     config: SnmpConfig, environ: Mapping[str, str] | None = None
 ) -> SnmpCredentials:
-    """Read a device's SNMPv3 credentials from the environment, or explain what is missing."""
-    env = os.environ if environ is None else environ
+    """Read a device's SNMPv3 credentials from the environment or the system's protected store
+    (see secret_store.py), or explain what is missing."""
+    env = Secrets() if environ is None else environ
     names = credential_env_names(config)
     missing = [name for name in names if not env.get(name)]
     if missing:
