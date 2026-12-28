@@ -8,6 +8,7 @@ import socket
 import ssl
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -178,20 +179,18 @@ def test_a_service_that_drips_its_answer_is_cut_off(monkeypatch):
 
 def test_connecting_counts_towards_the_time_limit(monkeypatch):
     """Three addresses that never answer must not take three times as long."""
-    monkeypatch.setattr(webhook, "TOTAL_TIMEOUT_S", 0.3)
-    monkeypatch.setattr(webhook, "CONNECT_TIMEOUT_S", 0.2)
-    allowed = []
+    allowed = []  # how long each attempt may take: all of it passes, on a stand-in clock
+    monkeypatch.setattr(webhook, "time", SimpleNamespace(monotonic=lambda: 1000.0 + sum(allowed)))
 
     def never_answers(address, timeout):
         allowed.append(timeout)
-        time.sleep(timeout)
         raise TimeoutError
 
     monkeypatch.setattr(socket, "create_connection", never_answers)
     names(monkeypatch, "8.8.8.8", "8.8.4.4", "1.1.1.1")
     with pytest.raises(WebhookError, match="did not answer"):
         send(TARGET, {})
-    assert allowed[0] == 0.2 and sum(allowed) <= 0.301
+    assert allowed == [5.0, 5.0]  # and no time is left for the third
 
 
 @pytest.mark.parametrize("status, header, retry, after, words", [
