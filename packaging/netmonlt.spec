@@ -7,11 +7,11 @@ from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 root = Path(SPECPATH).parent
 sys.path.insert(0, str(root / "src"))
-from netmonlt.desktop_icon import draw  # noqa: E402
+from netmonlt.desktop_icon import save_ico  # noqa: E402
 
 icon = Path(workpath) / "netmonlt.ico"
 icon.parent.mkdir(parents=True, exist_ok=True)
-draw(256).save(icon, sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])
+save_ico(icon)
 
 entry = Path(workpath) / "netmonlt_app.py"
 entry.write_text("from netmonlt.desktop import main\n\nraise SystemExit(main())\n")

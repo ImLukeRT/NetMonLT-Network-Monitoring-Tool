@@ -83,3 +83,9 @@ Choices made while building v2, and why. Newest phase last.
 - **The first 15 minutes are a learning period,** so switching it on does not raise an alert for everything.
 - **The dashboard test that lists every refresh timer gained two entries,** for the two new panels. The
   timers it already listed are still checked as before.
+
+## Requested between phases 5 and 6
+
+- **HEAD is handled in one place** (`HeadAsGet`), not route by route, so routes added later get it too.
+- **The icon is a pulse between two nodes:** the dashboard's accent blue, and its green for "up". Each size
+  is drawn separately so that 16x16 stays sharp. The paused icon is still grey with two bars.
