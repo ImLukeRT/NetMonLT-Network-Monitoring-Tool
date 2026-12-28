@@ -374,7 +374,8 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
         return 2
-    db_path = args.db or (DEFAULT_REAL_DB if inventory.mode == "real" else DEFAULT_DB)
+    source = FixedSource(path, args.db or DEFAULT_DB, args.db or DEFAULT_REAL_DB)
+    db_path = source.db_path(inventory)
     try:
         parts = prepare(inventory)
         accounts = _open_accounts(db_path.parent)
@@ -384,7 +385,7 @@ def main(argv: list[str] | None = None) -> int:
     except StartupError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    runtime = Runtime(FixedSource(path, db_path), builder, token, running=(app, db, inventory))
+    runtime = Runtime(source, builder, token, running=(app, db, inventory))
     web = create_webapp(runtime, settings=args.settings, accounts=accounts)
     _announce(inventory)
     print(f"NetMonLT ({inventory.mode} mode, {len(inventory.devices)} devices): {url}")

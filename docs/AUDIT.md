@@ -22,6 +22,7 @@ which share one.
 | 11 | Low | Two unused constants | Open |
 | 12 | Low | A badly set up web server in front makes an operator elsewhere look local | Open |
 | 13 | Medium | A typed password could be lost without a word | Fixed |
+| 14 | Medium | Real measurements could be added to the simulated history | Fixed |
 
 **High** means that somebody else could run code or get in. **Medium** means that a feature or a protection
 fails in a situation that can really happen. **Low** means that little harm is possible.
@@ -133,6 +134,15 @@ fails in a situation that can really happen. **Low** means that little harm is p
 - **Reproduce:** type a webhook address and press Enter. The dashboard opens, and the address was not stored.
 - **Fix:** Enter saves that one value, and the page will not save while something typed is still waiting. Test:
   `test_settings_care_browser.py`.
+
+### 14. Real measurements could be added to the simulated history (Medium)
+
+- **Where:** `__main__.py:377`, `runtime.py:59`
+- **What:** without `--app`, the database was chosen when NetMonLT started. If the file's `mode` was then changed by hand
+  and the settings page used, the new kind of data went into the old database.
+- **Reproduce:** start with a simulated file and `--settings`, change it to `mode: real`, then press **Save**.
+- **Fix:** the database is chosen by the mode each time monitoring starts. With `--db`, the one you name is used for both,
+  as before. Test: `test_webapp.py`.
 
 ## What was tried and held
 

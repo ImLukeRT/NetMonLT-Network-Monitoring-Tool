@@ -30,7 +30,7 @@ Everything new is off by default, and simulated in the demo. There is still no s
 
 ## How it was tested
 
-- 2023 automated tests and ruff, on Ubuntu and Windows in GitHub Actions. They use no network.
+- 2024 automated tests and ruff, on Ubuntu and Windows in GitHub Actions. They use no network.
 - A clean clone: `uv sync` and `uv run netmonlt`, plain `pip install -e .`, ruff and the whole test suite (Linux).
 - The built `.exe` was started on a GitHub Windows machine: it served the demo, handed over to the first copy
   when started twice, and signed in with an account.

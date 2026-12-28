@@ -50,20 +50,25 @@ def demo_inventory() -> Inventory:
 
 
 class FixedSource:
-    """One YAML file and one database, chosen on the command line."""
+    """One YAML file, chosen on the command line, and its database.
+
+    `real_db_path` is the database for when the file says `mode: real`. The file can be changed
+    by hand at any time, so this is looked at on every start: simulated and real never mix.
+    """
 
     can_choose = False
     choice = None
 
-    def __init__(self, path: Path, db_path: Path):
+    def __init__(self, path: Path, db_path: Path, real_db_path: Path | None = None):
         self.config: ConfigFile | None = ConfigFile(path)
-        self._path, self._db_path = path, db_path
+        self._path = path
+        self._db_path, self._real_db_path = db_path, real_db_path or db_path
 
     def load(self) -> Inventory | None:
         return load_inventory(self._path)
 
     def db_path(self, inventory: Inventory) -> Path:
-        return self._db_path
+        return self._real_db_path if inventory.mode == "real" else self._db_path
 
 
 class PublicDemoSource:

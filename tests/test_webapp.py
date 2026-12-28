@@ -1,9 +1,12 @@
 """First-run setup, the settings API, and swapping the running monitor."""
 
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
 from helpers import REPO_ROOT
+from netmonlt import __main__ as cli
 from netmonlt.inventory import load_inventory
 from netmonlt.runtime import DEMO, REAL, StartupError, demo_inventory
 from netmonlt.webapp import create_webapp
@@ -212,6 +215,31 @@ def test_switched_off_incident_changes_point_to_the_settings_page(hand_file, tmp
         assert "Settings" in client.get("/api/incidents").json()["read_only_reason"]
     with running(FixedSource(hand_file, tmp_path / "y.db"), settings=False) as (client, _):
         assert "operator_actions" in client.get("/api/incidents").json()["read_only_reason"]
+
+
+def test_simulated_and_real_history_never_share_a_database(tmp_path, monkeypatch):
+    """Even if the file is changed from one to the other by hand while NetMonLT is running."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli, "prepare", Prepare())
+    path = tmp_path / "mine.yaml"
+    path.write_text(HAND.replace("mode: real", "mode: simulated"), encoding="utf-8")
+    used = []
+
+    def use(app, **_):
+        with TestClient(app, **LOCAL) as client:
+            used.append(client.get("/api/devices").json()["mode"])
+            path.write_text(HAND, encoding="utf-8")
+            token = re.search(r'token" content="([^"]+)"', client.get("/settings").text)[1]
+            answer = client.put("/api/settings", json=form(client, confirm_replace=True),
+                                headers={**SEND, "X-NetMonLT-Token": token})
+            assert answer.status_code == 200, answer.text
+            used.append(client.get("/api/devices").json()["mode"])
+
+    monkeypatch.setattr(cli.uvicorn, "run", use)
+    assert cli.main(["--inventory", str(path), "--settings"]) == 0
+    assert used == ["simulated", "real"]
+    assert sorted(p.name for p in (tmp_path / "data").glob("netmonlt*.db")
+                  if "accounts" not in p.name) == ["netmonlt-real.db", "netmonlt.db"]
 
 
 # ------------------------------------------------------------------ who may use it
