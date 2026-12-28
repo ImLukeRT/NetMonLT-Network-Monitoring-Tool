@@ -99,7 +99,7 @@ src/netmonlt/
   accounts.py      optional accounts: Argon2id passwords, roles, sessions
   login.py         the gate every request passes, signing in, managing accounts
   access.py        who may change something: this computer, same site, with the page's token
-  paths.py         the per-user data folder
+  paths.py         the per-user data folder, and the system's own tools
   desktop.py       the desktop app: free port, browser, tray icon, pause
   desktop_icon.py  the icon, drawn in code
   only_copy.py     one running copy per data folder

@@ -37,8 +37,21 @@ Everything new is off by default, and simulated in the demo. There is still no s
 - The Docker image was run with no network and a read-only disk, and refused a write.
 - The setup, settings, alert and sign-in pages were driven in Chromium.
 
+## Audit
+
+The whole branch was reviewed again afterwards, as if somebody else had written it. It was done by the same AI assistant,
+so it is not independent. [AUDIT.md](AUDIT.md) lists 14 confirmed findings with how to reproduce each.
+
+- **Fixed:** 13. One was high: on Windows, a file called `ping.exe` in the program's folder would have been run. Eight were
+  medium, for example messages that stopped after a pause, a refused account change that still changed the password, and
+  real measurements that could join the simulated history. Four were low. Each high and medium fix has a test that
+  fails without it.
+- **Still open:** 1, low. If a web server is put in front without passing on `Host` and the visitor's address,
+  NetMonLT cannot tell its visitors from somebody at the computer. The right setup is documented.
+
 ## Not tested on real hardware
 
+- **The `ping.exe` fix:** tested on GitHub's Windows machine with planted files, but not with a real download folder.
 - **Windows app:** double-clicking it, the tray icon and its menu, the SmartScreen warning, and saving a secret in
   Credential Manager on a real Windows desktop.
 - **Messages:** no message was sent to a real Discord channel or webhook.

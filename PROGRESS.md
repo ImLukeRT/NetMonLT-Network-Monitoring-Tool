@@ -13,9 +13,9 @@ Where the work is, so anyone (or a later session) can pick it up.
 | 7. Security checks | Done |
 | 8. Teach me | Done |
 | FINISH: clean clone, screenshots, pull request summary | Done |
-| Queued after FINISH: independent audit (docs/AUDIT.md) and fixes | In progress |
+| Queued after FINISH: audit (docs/AUDIT.md) and fixes | Done |
 
-## The queued audit (asked for by Luke; do not start before FINISH)
+## The queued audit (done: see docs/AUDIT.md)
 
 1. Audit the branch as if someone else wrote it: bugs, half-finished features, confusing screens,
    dead code, weak tests, and untrue claims in the docs.
@@ -64,3 +64,6 @@ Where the work is, so anyone (or a later session) can pick it up.
   alerts. They are deliberately not built: do not add them.
 - **FINISH.** A clean clone works with `uv` and with plain `pip`, screenshots retaken from the simulated demo, and
   `docs/PULL_REQUEST.md` written. The pull request itself has not been opened.
+- **Audit.** 14 confirmed findings in `docs/AUDIT.md`: 13 fixed (one high, eight medium, four low), one low one accepted and
+  documented. Nothing is half done. What is left needs a person: see "Not finished, or needs you" in
+  `docs/PULL_REQUEST.md`.

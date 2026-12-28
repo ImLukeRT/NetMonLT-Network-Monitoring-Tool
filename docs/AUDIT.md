@@ -3,7 +3,7 @@
 [Back to the README](../README.md) · [All documentation](README.md)
 
 A review of everything on the `v2` branch, done as if somebody else had written it. **It was done by the same AI
-assistant that wrote most of the code, so it is not independent.** Only faults that were made to happen are listed.
+assistant that wrote most of the code, so it is not independent.** Only confirmed faults are listed.
 Line numbers are from commit `910fa6b`, the version that was audited. Each fix is its own commit, except 6 and 13,
 which share one.
 

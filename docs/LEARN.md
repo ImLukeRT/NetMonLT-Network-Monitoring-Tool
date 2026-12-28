@@ -84,7 +84,7 @@ Each step only knows the one next to it. That is why the demo works: step 2 is s
 | `settings.py` | Turns the file into a form and back. | Uses the same checks as the file, so there is only one set of rules. |
 | `config_file.py` | Saves the file safely. | Backup first, then swap in one step. |
 | `secret_store.py` | Finds passwords and webhook addresses. | Environment first, then Windows Credential Manager. |
-| `paths.py` | Where the app keeps your files. | |
+| `paths.py` | Where the app keeps your files, and where it finds system tools such as `ping`. | On Windows only `System32` is used. Otherwise a fake `ping.exe` in Downloads would be run. |
 
 ### Web pages and who may use them
 

@@ -30,6 +30,9 @@ Get-Content .\NetMonLT.exe.sha256
 The two long values must be the same (capital letters do not matter). The checksum shows the file
 was not damaged or swapped after it was built. It does not prove who built it.
 
+Move `NetMonLT.exe` out of Downloads into a folder of its own. Windows can load libraries it finds beside a
+program, and Downloads is where unwanted files arrive.
+
 ## Where things are kept
 
 - Your devices, history and log: `%LOCALAPPDATA%\NetMonLT`. To remove everything, quit the program

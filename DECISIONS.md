@@ -124,3 +124,14 @@ Choices made while building v2, and why. Newest phase last.
 - **The two features left to build are availability and a CSV download.** Each touches the data, the API and the
   page, and each has one trap worth meeting: missing data that must not be counted, and spreadsheet formulas.
 - **A test checks that the guide names every module,** so it cannot quietly fall behind the code.
+
+## Audit
+
+- **Low findings were fixed too,** because each was a few lines. One is accepted: a badly set up web server in front
+  cannot be told apart from a person at the computer, so the guide explains it instead.
+- **On Windows, system tools come only from `System32`,** not from `PATH`. Nobody should need a different `ping`, and
+  looking along `PATH` starts in the current folder.
+- **IPv6 webhooks are allowed by range, not refused by range.** Public addresses all come from `2000::/3`, so a new or
+  forgotten private range is refused without anybody having to list it.
+- **The answer to a badly formed request no longer contains the value that was sent.** Programs that read that part of
+  a 422 answer from the monitoring API will not find it any more.

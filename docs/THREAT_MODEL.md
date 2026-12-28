@@ -107,6 +107,7 @@ not the files.
 | A new route is added without a check | The gate refuses anything it does not know | |
 | Making NetMonLT fetch private addresses through a webhook (SSRF) | Public addresses only, checked once and then connected to directly, no redirects | |
 | Running commands through a device's address | Addresses are checked, passed as one argument with no shell, and cannot start with a dash | |
+| A fake `ping.exe` or `wlanapi.dll` placed beside the program | On Windows these come only from `System32` | Windows loads some libraries from a program's own folder before it starts, so keep `NetMonLT.exe` in a folder of its own |
 | Breaking out of the demo container | An unprivileged user, a read-only disk, no capabilities, no network | |
 | A pull request misuses the build's permissions | Read-only by default. Only the release job, and only for a tag, can write | |
 
