@@ -9,7 +9,7 @@ Line numbers are from commit `910fa6b`, the version that was audited.
 | # | Severity | Finding | Status |
 |---|---|---|---|
 | 1 | High | On Windows, a file called `ping.exe` next to the program would be run | Fixed |
-| 2 | Medium | Pausing while a message is being sent stops all later messages | Open |
+| 2 | Medium | Pausing while a message is being sent stops all later messages | Fixed |
 | 3 | Medium | A refused account change still changes the password | Open |
 | 4 | Medium | An old kind of private address passes the webhook check | Open |
 | 5 | Medium | Very large numbers and broken text cause a server error | Open |
@@ -44,6 +44,8 @@ fails in a situation that can really happen. **Low** means that little harm is p
 - **What:** pausing sets a "stop" mark so that a queue does not hold it up. Nothing cleared the mark on resuming.
 - **Reproduce:** use a webhook that takes a few seconds to answer. Choose **Pause monitoring** while a message is being sent,
   then **Resume monitoring**. Later alerts stay queued until NetMonLT is restarted.
+- **Fix:** the mark is cleared on resuming, and a message that was on its way is waited for, so it is not sent twice.
+  Test: `test_notify.py`.
 
 ### 3. A refused account change still changes the password (Medium)
 

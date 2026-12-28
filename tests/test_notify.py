@@ -1,6 +1,8 @@
 """Queueing, retrying and limiting messages, with a stand-in for the service."""
 
+import asyncio
 import json
+import threading
 
 import pytest
 
@@ -257,3 +259,41 @@ def test_the_database_never_holds_the_address(tmp_path, clock, devices, monkeypa
     assert DISCORD.rsplit("/", 1)[1].encode() not in stored
     assert secret_store.source("NETMONLT_WEBHOOK_DISCORD") == "environment"
     assert json.dumps(DISCORD).encode() not in stored
+
+
+def test_messages_go_on_after_a_pause_in_the_middle_of_sending(db, clock, devices):
+    """Pausing cancels the loop but cannot stop a message already on its way. Resuming starts a
+    new loop, which must neither stay silent nor send that message a second time."""
+    db.sync_devices(devices)
+    sending, answer = threading.Event(), threading.Event()
+
+    class Slow(Service):
+        def __call__(self, channel, payload):
+            sending.set()
+            assert answer.wait(5)
+            super().__call__(channel, payload)
+
+    service = Slow()
+    notifier = make(db, clock, service)
+    raise_alert(db, T0, X)
+
+    async def pause_and_resume():
+        first = asyncio.create_task(notify.run_notifications_forever(notifier, 0.01))
+        await asyncio.to_thread(sending.wait, 5)
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        second = asyncio.create_task(notify.run_notifications_forever(notifier, 0.01))
+        await asyncio.sleep(0.05)
+        answer.set()
+        raise_alert(db, T0 + 1, U)
+        for _ in range(200):
+            if len(service.got) >= 2:
+                break
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(0.05)  # time for anything sent twice to show
+        second.cancel()
+
+    asyncio.run(pause_and_resume())
+    assert len(service.got) == 2 and statuses(db) == ["sent", "sent"]
+    assert " down " in service.got[0][1] and " up " in service.got[1][1]

@@ -14,6 +14,7 @@ import asyncio
 import json
 import logging
 import random
+import threading
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -120,11 +121,19 @@ class Notifier:
         self._db, self._cfg, self._sender, self._clock = db, cfg, sender, clock
         self._jitter = jitter
         self.stopping = False  # set when the monitor stops, so a queue does not hold it up
+        self._one_at_a_time = threading.Lock()
         self._simulated = getattr(sender, "simulated", False)
         self._allowance = Allowance(PER_MINUTE / 60, PER_MINUTE, clock=clock)
 
     def step(self) -> None:
-        """Queue what is new, then try everything that is due. Blocking: run it in a thread."""
+        """Queue what is new, then try everything that is due. Blocking: run it in a thread.
+
+        After a pause, a message from before it may still be on its way: wait for that one, or it
+        would be sent twice."""
+        with self._one_at_a_time:
+            self._step()
+
+    def _step(self) -> None:
         now = self._clock()
         self._db.queue_notifications(
             self._cfg, lambda event: describe(event, self._cfg),
@@ -171,6 +180,7 @@ class Notifier:
 
 
 async def run_notifications_forever(notifier: Notifier, interval_s: float = INTERVAL_S) -> None:
+    notifier.stopping = False  # it may be left over from a pause
     while True:
         try:
             await asyncio.to_thread(notifier.step)
