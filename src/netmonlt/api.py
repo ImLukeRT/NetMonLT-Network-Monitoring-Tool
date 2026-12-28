@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import dataclasses
+import json
 import secrets
 import time
 from collections.abc import Callable
@@ -21,13 +22,17 @@ from netmonlt.collector import run_forever
 from netmonlt.collector import stale_after_s as compute_stale_after_s
 from netmonlt.incident_engine import run_incidents_forever
 from netmonlt.inventory import Inventory
+from netmonlt.neighbours import NeighbourSource, NeighbourWatch, run_neighbours_forever
+from netmonlt.notify import LABELS, Notifier, run_notifications_forever
 from netmonlt.probes.base import Prober
 from netmonlt.qos import QosClient
 from netmonlt.qos_adapters import ADAPTERS
 from netmonlt.qos_poller import qos_stale_after_s, run_qos_forever
+from netmonlt.security import Allowance
 from netmonlt.snmp import SnmpClient
 from netmonlt.snmp_poller import run_snmp_forever, snmp_stale_after_s
 from netmonlt.storage import Database
+from netmonlt.webhook import WebhookError
 from netmonlt.wifi_poller import WifiSource, run_wifi_forever, wifi_stale_after_s
 
 MAX_QOS_HISTORY_SERIES = 16
@@ -76,6 +81,14 @@ class AutoDocBody(_Body):
     actor: str | None = Field(None, max_length=40)  # accepted for symmetry; not recorded
 
 
+class DecisionBody(_Body):
+    decision: Literal["approve", "ignore", "undo"]
+
+
+class TryMessageBody(_Body):
+    channel: Literal["discord", "webhook"]
+
+
 class ReopenBody(_Body):
     actor: str | None = Field(None, max_length=40)
     reason: str = Field(max_length=inc.MAX_REASON_LEN)
@@ -96,6 +109,8 @@ def create_app(
     qos_client: QosClient | None = None,
     start_incidents: bool | None = None,
     change_token: str | None = None,
+    notify_sender: Callable[[str, dict], None] | None = None,
+    neighbour_source: NeighbourSource | None = None,
 ) -> FastAPI:
     """Build the app. Tests pass start_collector=False to control polling themselves.
 
@@ -125,6 +140,16 @@ def create_app(
     change_token = change_token or secrets.token_urlsafe(32)
     devices_by_name = {d.name: d for d in inventory.devices}
     qos_devices = {d.name: d for d in inventory.qos_devices}
+    notify_cfg = inventory.notifications
+    notifier = None
+    if notify_sender is not None and notify_cfg.channels:
+        notifier = Notifier(db, notify_cfg, notify_sender, clock=clock)
+    else:
+        db.forget_notification_cursor()  # switched on later, it starts from then
+    watch = None
+    if neighbour_source is not None and inventory.new_devices.enabled:
+        watch = NeighbourWatch(db, neighbour_source, clock=clock)
+    test_messages = Allowance(1 / 10, 2)
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -149,6 +174,11 @@ def create_app(
                 )))
             if wifi_source is not None and wifi_cfg.enabled:
                 tasks.append(asyncio.create_task(run_wifi_forever(wifi_source, db, wifi_cfg)))
+            if watch is not None:
+                tasks.append(asyncio.create_task(
+                    run_neighbours_forever(watch, inventory.new_devices)))
+            if notifier is not None:
+                tasks.append(asyncio.create_task(run_notifications_forever(notifier)))
         try:
             yield
         finally:
@@ -160,6 +190,23 @@ def create_app(
 
     app = FastAPI(title="NetMonLT", version=__version__, lifespan=lifespan)
     app.state.incident_token = change_token
+
+    def person_access(request: Request, what: str) -> tuple[bool, str | None]:
+        """Whether whoever is asking may change anything here at all."""
+        if inventory.read_only:
+            return False, "this copy is read-only"
+        if not is_loopback(request.client.host if request.client else None):
+            return False, f"{what} are only accepted from the machine running NetMonLT"
+        if not local_name(host_name(request)):
+            return False, "open the dashboard as http://localhost or http://127.0.0.1 to change"
+        return True, None
+
+    def require_person(request: Request) -> None:
+        """Guard for the changes that are not about incidents."""
+        allowed, reason = person_access(request, "changes")
+        if not allowed:
+            raise HTTPException(status_code=403, detail=reason)
+        refuse_unsafe_change(request, change_token)
 
     def change_access(request: Request) -> tuple[bool, str | None]:
         """Whether this request may change incidents, and why not. Changes are accepted only
@@ -174,11 +221,7 @@ def create_app(
                 return False, ("incident changes are off by default in real mode: set "
                                "incidents.operator_actions: true in your inventory to allow them")
             return False, "operator actions are disabled in the inventory (read-only)"
-        if not is_loopback(request.client.host if request.client else None):
-            return False, "incident changes are only accepted from the machine running NetMonLT"
-        if not local_name(host_name(request)):
-            return False, "open the dashboard as http://localhost or http://127.0.0.1 to change"
-        return True, None
+        return person_access(request, "incident changes")
 
     def require_change(request: Request) -> None:
         """Guard for every state-changing incident endpoint (raises HTTPException)."""
@@ -196,7 +239,9 @@ def create_app(
     @app.get("/", response_class=HTMLResponse, include_in_schema=False)
     def dashboard(request: Request):
         # The change token goes only to a page the machine running NetMonLT itself is viewing.
-        allowed, _ = change_access(request)
+        # The page gets the token only if it has something this visitor may change.
+        allowed = change_access(request)[0] or (
+            (watch is not None or notifier is not None) and person_access(request, "changes")[0])
         response = TEMPLATES.TemplateResponse(
             request, "dashboard.html",
             {"mode": inventory.mode, "incident_token": change_token if allowed else "",
@@ -850,6 +895,66 @@ def create_app(
             "total": page["total"], "has_more": offset + len(alerts) < page["total"],
             "counts": db.alert_view_counts(), "incidents_enabled": incidents_cfg.enabled,
         }
+
+    @app.get("/api/notifications")
+    def notifications():
+        """Whether messages are sent, to where, and what happened to the latest ones. Never
+        contains a webhook address."""
+        recent = [{"id": row["id"], "channel": LABELS[row["channel"]], "status": row["status"],
+                   "text": json.loads(row["payload"])["text"], "created": row["created"],
+                   "attempts": row["attempts"], "reason": row["reason"]}
+                  for row in db.recent_notifications()] if notify_cfg.channels else []
+        return {
+            "enabled": bool(notify_cfg.channels), "simulated": simulated_mode,
+            "server_time": clock(),
+            "channels": [{"channel": name, "label": LABELS[name],
+                          "problem": None if notify_sender is None else notify_sender.ready(name)}
+                         for name in notify_cfg.channels],
+            "recent": recent,
+        }
+
+    @app.post("/api/notifications/test", dependencies=[Depends(require_person)])
+    def send_test_message(body: TryMessageBody):
+        """Send one test message now and say how it went. At most a few a minute."""
+        if body.channel not in notify_cfg.channels or notify_sender is None:
+            raise HTTPException(409, "Switch this on and save first.")
+        if simulated_mode:
+            return {"ok": False, "detail": "This is the demo, so nothing is sent."}
+        if test_messages.take(body.channel):
+            raise HTTPException(429, "Wait a few seconds before sending another test.")
+        try:
+            notify_sender(body.channel, {
+                "event": "test", "severity": "info", "time": None,
+                "text": "Test message from NetMonLT. Alerts will arrive here."})
+        except WebhookError as exc:
+            return {"ok": False, "detail": f"Not sent: {exc}."}
+        return {"ok": True, "detail": f"Sent. Check that it arrived in {LABELS[body.channel]}."}
+
+    @app.get("/api/new-devices")
+    def new_devices(request: Request):
+        """Devices this computer has noticed on its own network, with masked addresses. Found only
+        by reading the system's own list: nothing is sent, so the list is never complete."""
+        if watch is None:
+            return {"enabled": False}
+        allowed, reason = person_access(request, "changes")
+        counts = db.neighbour_counts()
+        return {
+            "enabled": True, "simulated": watch.simulated, "server_time": clock(),
+            "problem": watch.problem, "last_read": watch.last_read, "can_modify": allowed,
+            "read_only_reason": reason,
+            "counts": {state: counts.get(state, 0)
+                       for state in ("new", "known", "approved", "ignored")},
+            "devices": db.list_neighbours(),
+        }
+
+    @app.post("/api/new-devices/{device_id}/decision", dependencies=[Depends(require_person)])
+    def decide_new_device(device_id: int, body: DecisionBody):
+        """Approve (it belongs), ignore (stop showing it), or undo either. This only records the
+        decision: it does not block, contact or start monitoring the device."""
+        state = {"approve": "approved", "ignore": "ignored", "undo": "new"}[body.decision]
+        if not db.decide_neighbour(device_id, state, clock()):
+            raise HTTPException(404, "that device is no longer listed")
+        return {"ok": True, "state": state}
 
     @app.get("/healthz")
     def healthz():

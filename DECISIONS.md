@@ -66,3 +66,20 @@ Choices made while building v2, and why. Newest phase last.
 - **`X-Forwarded-For` is believed only from proxies that are named.** uvicorn trusts localhost by
   default, which is wrong for a public server.
 - **Swagger UI (`/docs`) is off in the demo** because it loads scripts from a public CDN.
+
+## Phase 5: messages and new devices
+
+- **A webhook address is treated as a secret** and lives in the environment or the system's password store.
+  Putting one in the device file is refused, with an explanation.
+- **Written with the standard library, not an HTTP package.** Connecting to exactly the address that was
+  checked is the point, and most HTTP packages look the name up again.
+- **Webhooks on private networks are refused** with no override. That rules out some home automation, but
+  an override would be the first thing an attacker asks for.
+- **Messages come from the stored alerts, in a separate task,** so sending can never slow monitoring down.
+- **At least once, not exactly once.** Stopping during a send can repeat a message. Losing one is worse.
+- **New devices come only from the ARP table.** A scan would find more, but the project does not scan.
+- **Hardware addresses are stored as keyed fingerprints.** The documentation says what this does not
+  protect against.
+- **The first 15 minutes are a learning period,** so switching it on does not raise an alert for everything.
+- **The dashboard test that lists every refresh timer gained two entries,** for the two new panels. The
+  timers it already listed are still checked as before.

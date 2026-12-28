@@ -8,8 +8,8 @@ Where the work is, so anyone (or a later session) can pick it up.
 | 2. Easy setup (first run, settings) | Done |
 | 3. Windows app | Done |
 | 4. Live demo (read-only) | Done (not deployed) |
-| 5. Alerts by webhook, new-device alerts | Next |
-| 6. Login and roles | Not started |
+| 5. Alerts by webhook, new-device alerts | Done |
+| 6. Login and roles | Next |
 | 7. Security checks | Not started |
 | 8. Teach me | Not started |
 | FINISH: clean clone, screenshots, pull request summary | Not started |
@@ -50,3 +50,6 @@ Where the work is, so anyone (or a later session) can pick it up.
 - **Phase 4.** `--public-demo` (see `docs/DEPLOY.md`), `security.py` (headers for every mode; read-only
   and rate limits for the demo), `Dockerfile` and a CI job that runs the image with no network. The
   Windows workflow from phase 3 passed on GitHub, including running the built `.exe`.
+- **Phase 5.** `webhook.py` (one safe HTTPS post), `notify.py` (queue and retries), `neighbours.py` (ARP
+  table), `docs/ALERTS.md`. Found and fixed an older bug on the way: after a device was removed, SQLite
+  reused its alert numbers, so the next real outage could raise no incident (`tests/test_alert_ids.py`).

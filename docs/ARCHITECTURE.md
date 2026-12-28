@@ -101,6 +101,9 @@ src/netmonlt/
   desktop.py       the desktop app: free port, browser, tray icon, pause
   desktop_icon.py  the icon, drawn in code
   only_copy.py     one running copy per data folder
+  notify.py        opt-in messages: queue, retries, limits, wording
+  webhook.py       one HTTPS post, with protection against being sent elsewhere (SSRF)
+  neighbours.py    opt-in new-device alerts from this computer's own ARP table
   secret_store.py  secrets from the environment or the system's protected store
   inventory.py     YAML loading and validation
   collector.py     polling loop

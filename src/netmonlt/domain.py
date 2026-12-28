@@ -198,6 +198,33 @@ class AlertsConfig:
     degraded_latency_ms: float = DEGRADED_RTT_MS
 
 
+NOTIFY_SEVERITIES = ("critical", "warning")
+
+
+@dataclass(frozen=True)
+class NotificationsConfig:
+    """Opt-in messages about alerts, sent to a webhook. Holds no addresses: a webhook address is a
+    secret (anyone who has it can post there), so it comes from secret_store.py."""
+
+    discord: bool = False
+    webhook: bool = False  # any other service that accepts a JSON POST
+    min_severity: str = "warning"  # "critical": only devices going down
+    recoveries: bool = True  # also say when a device comes back
+
+    @property
+    def channels(self) -> tuple[str, ...]:
+        return tuple(name for name in ("discord", "webhook") if getattr(self, name))
+
+
+@dataclass(frozen=True)
+class NewDevicesConfig:
+    """Opt-in: notice addresses this computer has not seen before, by reading the list the
+    operating system already keeps. Nothing is ever sent to find them."""
+
+    enabled: bool = False
+    poll_interval_s: float = 60.0
+
+
 @dataclass(frozen=True)
 class Device:
     name: str

@@ -13,6 +13,7 @@ from typing import Any
 import yaml
 
 from netmonlt.domain import (
+    NOTIFY_SEVERITIES,
     SNMP_AUTH_PROTOCOLS,
     SNMP_PRIV_PROTOCOLS,
     SNMP_SECURITY_LEVELS,
@@ -21,6 +22,8 @@ from netmonlt.domain import (
     AlertsConfig,
     Device,
     IncidentsConfig,
+    NewDevicesConfig,
+    NotificationsConfig,
     QosConfig,
     QualityConfig,
     QualityThresholds,
@@ -38,9 +41,13 @@ from netmonlt.qos_adapters import ADAPTERS
 _NAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")  # used in URLs, so keep it URL-safe
 _TOP_KEYS = {
     "mode", "poll_interval_s", "snmp_poll_interval_s", "qos_poll_interval_s",
-    "qos_retention_hours", "quality", "wifi", "incidents", "alerts", "devices",
+    "qos_retention_hours", "quality", "wifi", "incidents", "alerts",
+    "notifications", "new_devices", "devices",
 }
 _ALERTS_KEYS = {"degraded_loss_pct", "degraded_latency_ms"}
+_NOTIFICATIONS_KEYS = {"discord", "webhook", "min_severity", "recoveries"}
+_NEW_DEVICES_KEYS = {"enabled", "poll_interval_s"}
+MIN_NEW_DEVICES_INTERVAL_S = 10.0
 _INCIDENTS_KEYS = {
     "enabled", "correlation_window_s", "flapping_recurrences", "operator_actions",
     "simulation_auto_documentation", "simulation_auto_resolve",
@@ -139,6 +146,10 @@ class Inventory:
     qos_poll_interval_s: float = 30.0
     qos_retention_hours: float = 24.0
     alerts: AlertsConfig = field(default_factory=AlertsConfig)
+    notifications: NotificationsConfig = field(default_factory=NotificationsConfig)
+    new_devices: NewDevicesConfig = field(default_factory=NewDevicesConfig)
+    # Set only by the public demo, never by a file: nothing at all may be changed.
+    read_only: bool = False
 
     @property
     def qos_devices(self) -> tuple[Device, ...]:
@@ -199,6 +210,8 @@ def parse_inventory(raw: Any) -> Inventory:
     incidents = _parse_incidents(raw.get("incidents"), mode)
 
     alerts = _parse_alerts(raw.get("alerts"))
+    notifications = _parse_notifications(raw.get("notifications"))
+    new_devices = _parse_new_devices(raw.get("new_devices"), mode)
 
     qos_minimum = REAL_MIN_QOS_INTERVAL_S if mode == "real" else 1.0
     qos_interval = _number(
@@ -231,7 +244,50 @@ def parse_inventory(raw: Any) -> Inventory:
         qos_poll_interval_s=qos_interval,
         qos_retention_hours=qos_retention,
         alerts=alerts,
+        notifications=notifications,
+        new_devices=new_devices,
     )
+
+
+def _parse_notifications(raw: Any) -> NotificationsConfig:
+    """The optional `notifications:` block. Off unless a channel is switched on."""
+    if raw is None:
+        return NotificationsConfig()
+    if not isinstance(raw, dict):
+        raise InventoryError("notifications must be a mapping")
+    if any(isinstance(v, str) and "://" in v for v in raw.values()) or "url" in raw:
+        raise InventoryError(
+            "notifications: a webhook address is a secret and must not be in this file. Set "
+            "'discord: true' or 'webhook: true' and give the address on the settings page, or in "
+            "NETMONLT_WEBHOOK_DISCORD or NETMONLT_WEBHOOK_URL")
+    _reject_unknown(raw, _NOTIFICATIONS_KEYS, "notifications")
+    defaults = NotificationsConfig()
+    flags = {}
+    for key in ("discord", "webhook", "recoveries"):
+        flags[key] = raw.get(key, getattr(defaults, key))
+        if not isinstance(flags[key], bool):
+            raise InventoryError(f"notifications.{key} must be true or false")
+    severity = raw.get("min_severity", defaults.min_severity)
+    if severity not in NOTIFY_SEVERITIES:
+        raise InventoryError(
+            f"notifications.min_severity must be one of {', '.join(NOTIFY_SEVERITIES)}")
+    return NotificationsConfig(min_severity=severity, **flags)
+
+
+def _parse_new_devices(raw: Any, mode: str) -> NewDevicesConfig:
+    """The optional `new_devices:` block. Off unless `enabled: true`."""
+    if raw is None:
+        return NewDevicesConfig()
+    if not isinstance(raw, dict):
+        raise InventoryError("new_devices must be a mapping")
+    _reject_unknown(raw, _NEW_DEVICES_KEYS, "new_devices")
+    enabled = raw.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise InventoryError("new_devices.enabled must be true or false")
+    minimum = MIN_NEW_DEVICES_INTERVAL_S if mode == "real" else 1.0
+    return NewDevicesConfig(enabled, _number(
+        raw.get("poll_interval_s", NewDevicesConfig().poll_interval_s),
+        "new_devices.poll_interval_s", minimum, 86400))
 
 
 def _parse_alerts(raw: Any) -> AlertsConfig:

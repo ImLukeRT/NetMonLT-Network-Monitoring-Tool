@@ -624,6 +624,41 @@
       </div>
     </div>
   </section>
+  <section id="nd-panel" hidden>
+    <div class="if-head">
+      <h2>New devices on your network</h2>
+      <span id="nd-badge" class="banner"></span>
+    </div>
+    <div id="nd-note" class="inc-banner" role="status" hidden></div>
+    <div class="wrap">
+      <table>
+        <thead><tr><th>State</th><th>Address (partly hidden)</th><th>First seen</th><th>Last seen</th><th></th></tr></thead>
+        <tbody id="nd-rows"></tbody>
+      </table>
+      <div class="empty" id="nd-empty" hidden>Nothing new. Everything seen so far was already here when this was switched on.</div>
+      <div class="q-caption" id="nd-caption">
+        Read from the list of nearby devices this computer already keeps (its ARP table). Nothing is sent and
+        nothing is scanned, so a device this computer never talks to will not appear, and one that has been here
+        for years counts as new the first time they talk. "Private address" means the device uses a made-up
+        hardware address that can change, as most phones do, so one phone can appear more than once. Approving or
+        ignoring only records your decision: it does not block or monitor the device.
+      </div>
+    </div>
+  </section>
+  <section id="nt-panel" hidden>
+    <div class="if-head">
+      <h2>Messages sent</h2>
+      <span id="nt-badge" class="banner"></span>
+    </div>
+    <div id="nt-note" class="inc-banner" role="status" hidden></div>
+    <div class="wrap">
+      <table>
+        <thead><tr><th>Time</th><th>To</th><th>Result</th><th>Message</th></tr></thead>
+        <tbody id="nt-rows"></tbody>
+      </table>
+      <div class="empty" id="nt-empty" hidden>No messages yet. Only alerts from after this was switched on are sent.</div>
+    </div>
+  </section>
   <h2>Recent alerts</h2>
   <p class="inc-hint under-heading">The event log: every monitoring alert, exactly as raised.
     Incidents above group related alerts into one case. Resolving an incident moves its alerts out
@@ -2470,6 +2505,88 @@ async function refreshInterfaces() {
 }
 refreshInterfaces();
 setInterval(refreshInterfaces, 5000);
+
+// ---- new devices and sent messages (both opt-in; the panels stay hidden when off) ----------------
+let ndDrawn = "";
+const byId = (id) => document.getElementById(id);
+const ND_STATES = { new: ["New", "degraded"], known: ["Here from the start", "unknown"],
+                    approved: ["Approved", "up"], ignored: ["Ignored", "unknown"] };
+const NT_STATES = { pending: ["Waiting", "degraded"], sent: ["Sent", "up"], failed: ["Failed", "down"],
+                    expired: ["Not sent", "unknown"], simulated: ["Simulated: not sent", "unknown"] };
+
+function sideNote(id, text) {
+  byId(id).hidden = !text;
+  byId(id).textContent = text || "";
+}
+
+async function decideDevice(id, decision) {
+  try {
+    await incSend("POST", "/api/new-devices/" + id + "/decision", {decision});
+    await refreshNewDevices();
+  } catch (err) { sideNote("nd-note", "Not saved: " + err.message + ". Reload the page and try again."); }
+}
+
+function renderNewDevices(data) {
+  byId("nd-panel").hidden = !data.enabled;
+  if (!data.enabled) return;
+  byId("nd-badge").textContent = (data.simulated ? "SIMULATED · " : "") + data.counts.new + " new";
+  sideNote("nd-note", data.problem ? "New devices cannot be checked: " + data.problem + "." : "");
+  const shown = data.devices.filter((d) => d.state !== "known");
+  // Redrawing the rows would take a button away from someone who is about to press it.
+  const key = JSON.stringify(shown.map((d) => [d.id, d.state]));
+  if (key === ndDrawn && byId("nd-rows").contains(document.activeElement)) return;
+  ndDrawn = key;
+  byId("nd-rows").replaceChildren(...shown.map((d) => {
+    const tr = el("tr"), state = el("td"), address = el("td"), act = el("td");
+    state.append(el("span", "badge " + ND_STATES[d.state][1], ND_STATES[d.state][0]));
+    address.append(d.shown_ip, el("div", "inc-hint", d.shown_mac + (d.private_mac ? " · private address" : "")));
+    if (data.can_modify) {
+      const what = " " + d.shown_ip;
+      const button = (label, decision) => {
+        const b = incButton(label, () => decideDevice(d.id, decision));
+        b.setAttribute("aria-label", label + what);
+        return b;
+      };
+      if (d.state === "new") act.append(button("Approve", "approve"), " ", button("Ignore", "ignore"));
+      else act.append(button("Undo", "undo"));
+    }
+    tr.append(state, address, el("td", "", ago(Math.max(0, data.server_time - d.first_seen))),
+              el("td", "", ago(Math.max(0, data.server_time - d.last_seen))), act);
+    return tr;
+  }));
+  byId("nd-empty").hidden = shown.length > 0;
+}
+
+function renderNotifications(data) {
+  byId("nt-panel").hidden = !data.enabled;
+  if (!data.enabled) return;
+  byId("nt-badge").textContent = data.simulated ? "SIMULATED · nothing is sent" : "On";
+  const broken = data.channels.filter((c) => c.problem);
+  sideNote("nt-note", broken.map((c) => "Messages to " + c.label + " cannot be sent: " + c.problem
+    + " You can fix it on the settings page.").join(" "));
+  byId("nt-rows").replaceChildren(...data.recent.map((m) => {
+    const tr = el("tr"), result = el("td");
+    result.append(el("span", "badge " + NT_STATES[m.status][1], NT_STATES[m.status][0]));
+    if (m.reason) result.append(el("div", "inc-hint", m.reason));
+    tr.append(el("td", "", new Date(m.created * 1000).toLocaleTimeString()), el("td", "", m.channel),
+              result, el("td", "msg", m.text));
+    return tr;
+  }));
+  byId("nt-empty").hidden = data.recent.length > 0;
+}
+
+async function refreshNewDevices() {
+  try { renderNewDevices(await getJson("/api/new-devices")); }
+  catch (err) { sideNote("nd-note", "Could not load this (" + err.message + "). It may be out of date."); }
+}
+async function refreshNotifications() {
+  try { renderNotifications(await getJson("/api/notifications")); }
+  catch (err) { sideNote("nt-note", "Could not load this (" + err.message + "). It may be out of date."); }
+}
+refreshNewDevices();
+refreshNotifications();
+setInterval(refreshNewDevices, 5000);
+setInterval(refreshNotifications, 5000);
 
 refresh();
 setInterval(refresh, 3000);

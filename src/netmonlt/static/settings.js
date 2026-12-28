@@ -4,6 +4,8 @@ const NUMBERS = ["poll_interval_s", "degraded_loss_pct", "degraded_latency_ms", 
                  "flapping_recurrences"];
 const FIGURES = { latency_ms: "Latency (ms)", jitter_ms: "Jitter (ms)", loss_pct: "Loss (%)" };
 const LEVELS = ["excellent", "good", "fair"];
+const TICKS = ["operator_actions", "wifi_enabled", "notify_critical_only", "notify_recoveries",
+               "new_devices_enabled"];
 let revision = "", real = false, devices = [], confirmations = {};
 
 // ---- building the form
@@ -95,6 +97,31 @@ function secretRow(secret, store) {
   return el("div", { class: "field" }, el("label", { for: id }, secret.label), input, state, button);
 }
 
+const HOW_TO_GET = {
+  discord: "In Discord: open the channel's settings, then Integrations, then Webhooks, and choose Copy Webhook URL.",
+  webhook: "Any service that accepts JSON over https, such as an automation tool. Not one on your own network.",
+};
+
+// One place messages can go: a tick box, its address (a secret), and a test button.
+function webhookRow(hook, store, on) {
+  const id = "notify_" + hook.channel;
+  const box = el("input", { type: "checkbox", id, checked: on, "aria-describedby": "err-" + id });
+  const address = secretRow({ name: hook.name, source: hook.source, label: "Address for " + hook.label }, store);
+  const result = el("p", { class: "small muted", role: "status" });
+  const test = el("button", { type: "button", hidden: !on || !real }, "Send a test message");
+  test.addEventListener("click", async () => {
+    test.disabled = true;
+    result.textContent = "Sending…";
+    try { result.textContent = (await send("POST", "/api/notifications/test", { channel: hook.channel })).body.detail; }
+    catch (e) { result.textContent = e.message; }
+    test.disabled = false;
+  });
+  return el("div", { class: "device" },
+            el("label", { class: "check" }, box, el("span", {}, "Send alerts to " + hook.label)),
+            el("p", { class: "error", id: "err-" + id }),
+            el("p", { class: "small muted" }, HOW_TO_GET[hook.channel]), address, test, result);
+}
+
 function showProblem(problem) {
   $("problem").hidden = !problem;
   $("problem").textContent = problem ? "Monitoring is not running. " + problem : "";
@@ -126,11 +153,12 @@ function collect() {
     quality[figure] = {};
     for (const level of LEVELS) quality[figure][level] = $("quality." + figure + "." + level).value;
   }
-  const form = { revision, quality, operator_actions: $("operator_actions").checked,
-                 wifi_enabled: $("wifi_enabled").checked, ...confirmations,
+  const form = { revision, quality, notify_discord: $("notify_discord").checked,
+                 notify_webhook: $("notify_webhook").checked, ...confirmations,
                  devices: devices.map(({ original_name, name, address, type, authorized }) =>
                    ({ original_name, name, address, type, authorized })) };
   for (const id of NUMBERS) form[id] = $(id).value;
+  for (const id of TICKS) form[id] = $(id).checked;
   return form;
 }
 
@@ -202,8 +230,12 @@ async function load() {
   $("loss-help").textContent = "Each check asks " + data.facts.pings_per_check
     + " times, so one lost reply counts as " + Math.round(100 / data.facts.pings_per_check) + "%.";
   for (const id of NUMBERS) $(id).value = data[id];
-  $("operator_actions").checked = data.operator_actions;
-  $("wifi_enabled").checked = data.wifi_enabled;
+  for (const id of TICKS) $(id).checked = data[id];
+  $("notify-help").textContent = "Off unless you tick one. A message contains the device's name and what "
+    + "happened, but not its address. The webhook address works like a password, so it is "
+    + (data.secret_store ? "kept in " + data.secret_store + "." : "never kept in a file.");
+  $("webhooks").replaceChildren(...data.webhooks.map((h) =>
+    webhookRow(h, data.secret_store, data["notify_" + h.channel])));
   $("file").textContent = data.file;
   showProblem(data.problem);
   $("secrets-card").hidden = !data.secrets.length;

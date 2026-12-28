@@ -31,7 +31,7 @@
 - **Security:** no authentication or HTTPS; incident changes are restricted to the local machine
   (see [INCIDENTS.md](INCIDENTS.md)). In real mode the page lists your device addresses, so keep the
   default `127.0.0.1` binding.
-- **Alerts:** shown and logged only; no notifications. The number of pings per check (3) and
+- **Alerts:** shown, logged and, if switched on, [sent to Discord or a webhook](ALERTS.md). The number of pings per check (3) and
   of agreeing checks before an alert (3) are fixed; the loss and latency limits can be changed.
 - **Settings page:** SNMP, QoS and simulation profiles are kept but can only be edited in the
   file. Rewriting a hand-written file loses its comments (a backup is kept). History is stored by
@@ -59,5 +59,5 @@
 ## What I would build next
 
 1. Interface history charts and alerts on interface status or error rates.
-2. Alert notifications (for example a webhook), and incidents from SNMP, Wi-Fi and QoS signals.
+2. Alerts and incidents from SNMP, Wi-Fi and QoS signals.
 3. Data retention, and authentication before any non-localhost use.

@@ -12,6 +12,8 @@ import uvicorn
 
 from netmonlt.api import create_app
 from netmonlt.inventory import Inventory, InventoryError, load_inventory
+from netmonlt.neighbours import SimulatedNeighbours, SystemNeighbours
+from netmonlt.notify import SimulatedSender, WebhookSender
 from netmonlt.only_copy import OnlyCopy
 from netmonlt.paths import user_data_dir
 from netmonlt.probes import IcmpProber, ProbeError, SimulatedProber
@@ -106,6 +108,13 @@ def prepare(inventory: Inventory) -> dict:
         else:
             wifi_source = SimulatedWifiSource(inventory.wifi.sim)
         parts["wifi_source"] = wifi_source
+
+    if inventory.notifications.channels:
+        parts["notify_sender"] = (
+            WebhookSender() if inventory.mode == "real" else SimulatedSender())
+    if inventory.new_devices.enabled:
+        parts["neighbour_source"] = (
+            SystemNeighbours() if inventory.mode == "real" else SimulatedNeighbours())
     return parts
 
 
@@ -115,7 +124,8 @@ def prepare_public_demo(inventory: Inventory) -> dict:
         raise StartupError("the public demo only ever runs simulated devices")
     return {"prober": SimulatedProber(), "snmp_client": SimulatedSnmpClient(),
             "qos_client": SimulatedQosClient(),
-            "wifi_source": SimulatedWifiSource(inventory.wifi.sim)}
+            "wifi_source": SimulatedWifiSource(inventory.wifi.sim),
+            "notify_sender": SimulatedSender(), "neighbour_source": SimulatedNeighbours()}
 
 
 def open_monitor(inventory: Inventory, parts: dict, db_path: Path, token: str):
@@ -164,6 +174,13 @@ def _announce(inventory: Inventory) -> None:
                       "will report it as unsupported on this operating system.")
         else:
             print("Simulated Wi-Fi telemetry is ON (no adapter is read).")
+    if inventory.notifications.channels:
+        names = ", ".join(inventory.notifications.channels)
+        print(f"Notifications are ON ({names})." if real
+              else f"Simulated notifications for: {names} (nothing is sent).")
+    if inventory.new_devices.enabled:
+        print("New-device alerts are ON: this computer's own ARP table is read, and nothing is "
+              "sent." if real else "Simulated new-device alerts are ON.")
 
 
 def main(argv: list[str] | None = None) -> int:

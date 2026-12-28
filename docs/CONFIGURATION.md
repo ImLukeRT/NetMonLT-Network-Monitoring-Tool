@@ -15,6 +15,13 @@ wifi:                      # optional; OFF unless enabled (see Wi-Fi signal moni
 alerts:                    # optional; when a device that still replies counts as "degraded"
   degraded_loss_pct: 20    # 1 to 100; each check sends 3 pings, so one lost reply is 33%
   degraded_latency_ms: 150 # 1 to 60000
+notifications:             # optional; OFF unless a channel is on (see ALERTS.md). No addresses here.
+  discord: false           # also webhook
+  min_severity: warning    # or critical
+  recoveries: true
+new_devices:               # optional; OFF unless enabled (see ALERTS.md)
+  enabled: false
+  poll_interval_s: 60      # minimum 10 in real mode
 incidents:                 # optional; ON by default, this block only tunes it (see Incident management)
   enabled: true            # false hides incident management
   correlation_window_s: 900   # recurrence window, 60 to 86400

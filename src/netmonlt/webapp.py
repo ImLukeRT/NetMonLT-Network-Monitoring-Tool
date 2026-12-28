@@ -28,6 +28,7 @@ from netmonlt.config_file import (
     empty_real_inventory,
 )
 from netmonlt.inventory import InventoryError
+from netmonlt.notify import LABELS, SECRET_NAMES
 from netmonlt.runtime import DEMO, REAL, Runtime, StartupError
 from netmonlt.secret_store import MAX_SECRET_LENGTH, SecretStoreError
 from netmonlt.security import BodyLimit, RateLimit, ReadOnly, SecurityHeaders
@@ -39,6 +40,7 @@ from netmonlt.settings import (
     removed_devices,
     to_form,
 )
+from netmonlt.webhook import AddressError, parse_address
 
 log = logging.getLogger(__name__)
 
@@ -173,6 +175,21 @@ def _add_settings(web: FastAPI, runtime: Runtime) -> None:
         found = runtime.source.config.read()
         return found.raw if found.raw is not None else empty_real_inventory(), found
 
+    def webhooks() -> list[dict]:
+        """Where each kind of webhook gets its address from. Never the address itself."""
+        return [{"channel": channel, "name": name, "label": LABELS[channel],
+                 "source": secret_store.source(name)} for channel, name in SECRET_NAMES.items()]
+
+    def missing_addresses(old: dict, new: dict) -> dict[str, str]:
+        """Channels being switched on that have nowhere to send to yet."""
+        before, after = (to_form(raw) for raw in (old, new))
+        return {
+            f"notify_{w['channel']}": "Enter its address below and save that first."
+            for w in webhooks()
+            if w["source"] is None and after[f"notify_{w['channel']}"]
+            and not before[f"notify_{w['channel']}"] and after["mode"] == "real"
+        }
+
     def explain(secrets: list[dict]) -> str | None:
         if runtime.problem and any(s["source"] is None for s in secrets):
             return 'Some SNMP passwords are missing. Enter them under "SNMP passwords" below.'
@@ -222,7 +239,8 @@ def _add_settings(web: FastAPI, runtime: Runtime) -> None:
                               "editor, or copy one back from the backups folder beside it."}
         return {**base, "editable": True, "revision": found.revision, "managed": found.managed,
                 "file": str(runtime.source.config.path), "problem": explain(secrets),
-                "secrets": secrets, "secret_store": secret_store.store_label(), **form}
+                "webhooks": webhooks(), "secrets": secrets,
+                "secret_store": secret_store.store_label(), **form}
 
     @web.put("/api/settings", dependencies=[Depends(require_change)])
     async def save_settings(form: SettingsForm):
@@ -236,6 +254,8 @@ def _add_settings(web: FastAPI, runtime: Runtime) -> None:
                 raise ChangedError("The device file changed after you opened this page. Reload "
                                    "the page to see it, then make your change again.")
             new = apply_form(raw, form)
+            if missing := missing_addresses(raw, new):
+                raise SettingsInvalid(missing)
             lost = removed_devices(raw, form)
             if sorted(lost) != sorted(form.confirm_remove):
                 return problem(409, "Removing or renaming a device deletes its stored checks and "
@@ -265,15 +285,23 @@ def _add_settings(web: FastAPI, runtime: Runtime) -> None:
             known = {s["name"] for s in needed_secrets(raw)}
         except (InventoryError, ConfigFileError) as exc:
             return problem(422, str(exc))
-        if body.name not in known:
+        channel = next((c for c, name in SECRET_NAMES.items() if name == body.name), None)
+        if channel is None and body.name not in known:
             return problem(422, "Your device file does not use a secret with that name.")
+        if channel is not None and body.value:
+            try:
+                parse_address(body.value.strip(), channel)
+            except AddressError as exc:
+                return problem(422, str(exc))
         if secret_store.source(body.name) == secret_store.FROM_ENVIRONMENT:
             return problem(409, "This one is set by an environment variable, which takes priority. "
                                 "Change it there.")
         try:
-            await asyncio.to_thread(secret_store.put, body.name, body.value)
+            await asyncio.to_thread(secret_store.put, body.name,
+                                    body.value.strip() if channel else body.value)
         except SecretStoreError as exc:
             return problem(409, f"Not saved: {exc}")
-        await runtime.restart()
+        if channel is None:  # a webhook's address is read each time one is sent
+            await runtime.restart()
         now = [{**s, "source": secret_store.source(s["name"])} for s in needed_secrets(raw)]
         return {"ok": True, "source": secret_store.source(body.name), "problem": explain(now)}

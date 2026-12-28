@@ -24,6 +24,14 @@ quality:
   min_jitter_pairs: 3      # jitter needs this many pairs of consecutive successful checks
   max_gap_fraction: 0.5    # more of the window than this unmeasured: Unknown (sparse history)
 
+# Messages about alerts, and noticing new devices. Both are off by default in real mode. In this demo
+# nothing is sent and no real network is looked at: the messages and devices are made up.
+notifications:
+  discord: true
+new_devices:
+  enabled: true
+  poll_interval_s: 5
+
 # Wi-Fi signal monitoring of THIS computer's own wireless link. It is opt-in (off unless
 # `enabled: true`) and local-only: it never scans for nearby networks or joins one. In this
 # simulated demo it shows scripted, deterministic telemetry, clearly labelled as simulated;

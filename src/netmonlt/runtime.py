@@ -79,7 +79,7 @@ class PublicDemoSource:
 
     def load(self) -> Inventory:
         demo = demo_inventory()
-        return replace(demo, incidents=replace(
+        return replace(demo, read_only=True, incidents=replace(
             demo.incidents, operator_actions=False, simulation_auto_documentation=False,
             simulation_auto_resolve=False))
 

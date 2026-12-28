@@ -61,6 +61,12 @@ class SettingsForm(BaseModel):
     flapping_recurrences: Any = None
     operator_actions: bool = False
     wifi_enabled: bool = False
+    # None: leave it as it is in the file.
+    notify_discord: bool | None = None
+    notify_webhook: bool | None = None
+    notify_critical_only: bool | None = None
+    notify_recoveries: bool | None = None
+    new_devices_enabled: bool | None = None
     confirm_replace: bool = False  # the file was written by hand, and replacing it is fine
     confirm_remove: list[str] = Field([], max_length=MAX_DEVICES)
 
@@ -122,6 +128,11 @@ def to_form(raw: dict) -> dict:
         "flapping_recurrences": current.incidents.flapping_recurrences,
         "operator_actions": operator_actions_on(current),
         "wifi_enabled": current.wifi.enabled,
+        "notify_discord": current.notifications.discord,
+        "notify_webhook": current.notifications.webhook,
+        "notify_critical_only": current.notifications.min_severity == "critical",
+        "notify_recoveries": current.notifications.recoveries,
+        "new_devices_enabled": current.new_devices.enabled,
         "facts": {
             "confirm_checks": CONFIRM_CHECKS, "pings_per_check": PINGS_PER_CHECK,
             "min_poll_interval_s": inv.REAL_MIN_INTERVAL_S if real else 0.1,
@@ -262,6 +273,21 @@ def apply_form(raw: dict, form: SettingsForm) -> dict:
         _block(new, "incidents")["operator_actions"] = form.operator_actions
     if form.wifi_enabled != current.wifi.enabled:
         _block(new, "wifi")["enabled"] = form.wifi_enabled
+
+    # ---- notifications and new devices
+    now = current.notifications
+    for key, wanted, present in (
+        ("discord", form.notify_discord, now.discord),
+        ("webhook", form.notify_webhook, now.webhook),
+        ("recoveries", form.notify_recoveries, now.recoveries),
+    ):
+        if wanted is not None and wanted != present:
+            _block(new, "notifications")[key] = wanted
+    critical_only = form.notify_critical_only
+    if critical_only is not None and critical_only != (now.min_severity == "critical"):
+        _block(new, "notifications")["min_severity"] = "critical" if critical_only else "warning"
+    if form.new_devices_enabled not in (None, current.new_devices.enabled):
+        _block(new, "new_devices")["enabled"] = form.new_devices_enabled
 
     if check.errors:
         raise SettingsInvalid(check.errors)

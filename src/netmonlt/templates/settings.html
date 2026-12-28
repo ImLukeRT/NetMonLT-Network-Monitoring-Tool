@@ -68,6 +68,26 @@
         <span>Let me acknowledge, write up and resolve incidents from this computer</span></label>
     </section>
 
+    <section class="card" aria-labelledby="h-notify" id="notify-card">
+      <h2 id="h-notify">Messages about alerts</h2>
+      <p class="muted small" id="notify-help"></p>
+      <div id="webhooks"></div>
+      <label class="check"><input type="checkbox" id="notify_critical_only">
+        <span>Only when a device goes down, not when it is slow or losing traffic</span></label>
+      <label class="check"><input type="checkbox" id="notify_recoveries">
+        <span>Also say when a device has recovered</span></label>
+    </section>
+
+    <section class="card" aria-labelledby="h-new">
+      <h2 id="h-new">New devices on your network</h2>
+      <label class="check"><input type="checkbox" id="new_devices_enabled">
+        <span>Tell me when this computer meets a device it has not seen before<br>
+          <span class="muted small">This only reads a list your computer already keeps (its ARP table). It sends
+            nothing and does not scan, so it misses devices this computer never talks to. Phones and laptops
+            that change their address for privacy can appear as new more than once. Only turn it on for a
+            network you own or have permission to monitor.</span></span></label>
+    </section>
+
     <section class="card" aria-labelledby="h-secrets" id="secrets-card" hidden>
       <h2 id="h-secrets">SNMP passwords</h2>
       <p class="muted small" id="secrets-help"></p>

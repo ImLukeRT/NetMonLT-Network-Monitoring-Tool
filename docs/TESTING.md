@@ -44,6 +44,11 @@ The suite never touches a network, runs a real `ping` or needs an SNMP device. W
   tray library), start-up problems, and secrets never appearing in files, logs or answers.
 - **Public demo:** every write the program has is tried with the real token and refused, at each layer
   separately; it cannot be combined with real monitoring; headers, body limits and rate limits.
+- **Messages:** refused addresses, private and disguised IPs, name look-ups that change, redirects, slow
+  services, retries, limits, restarts, and the address never being stored or shown. No test contacts a
+  service.
+- **New devices:** `arp` output from Windows (two languages), Linux and macOS, masking, learning, and a
+  check that the code has no means to send anything.
 - **Documentation:** links resolve, and the test count in the README matches the suite.
 
 **What has and hasn't been verified**
@@ -65,4 +70,6 @@ The suite never touches a network, runs a real `ping` or needs an SNMP device. W
 | Incident management | Checked in headless Chromium against the live simulated demo (outage, incident opened, auto-recovered, acknowledge, note, write-up, resolve, History, reopen, copy, restart persistence, a recurrence grouped after a restart) and against seeded states (flapping, filters, recurrence after closure), at desktop and 390 px width and in dark mode, plus a hostile note that executed nothing. The local-only rule was checked with a real non-loopback connection to the container's own address (read-only page, 403 on changes). The historical import and the alert views were checked in Chromium against a seeded pre-upgrade database (preview, import, a flapping group, a fault with no recovery, a stray recovery, resolving a "recovery unknown" incident, resolve and reopen moving alerts between the views, Show more, a restart, a real-mode database with the action not opted in, and a 390 px layout). **Not verified on real devices or a real outage, on Windows, or in Firefox, Safari or Edge.** |
 | Public demo image | Built and run on Linux as an unprivileged user with a read-only disk, no capabilities and **no network**: the dashboard worked and writes were refused. **Not deployed anywhere.** |
 | Windows app | Built by GitHub Actions on Windows Server, where the built program was started, set up, measured the demo devices, handed over from a second copy and ran its Wi-Fi helper (which called the real `wlanapi.dll` and reported that no Wi-Fi was available). **The tray icon, Credential Manager and the double-click experience have not been checked on a real Windows desktop.** |
+| Discord and webhook messages | **Never sent to a real service.** Tested only against stand-ins. Use **Send a test message** on the settings page to check yours. |
+| New-device alerts | Real ARP tables have not been read on a home network, on any system. The formats are from the documented output of each. |
 | PowerShell commands | Not run on Windows by the author. |

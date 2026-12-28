@@ -6,6 +6,7 @@
 
 - [DEMO.md](DEMO.md): a guided tour of the simulated demo
 - [SETUP.md](SETUP.md): setting it up in the browser, and the settings page
+- [ALERTS.md](ALERTS.md): messages to Discord or a webhook, and noticing new devices
 - [WINDOWS_APP.md](WINDOWS_APP.md): the Windows program: download, tray icon, checksum, building
 - [DEPLOY.md](DEPLOY.md): a read-only public copy of the demo
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the parts fit together, and where the code is

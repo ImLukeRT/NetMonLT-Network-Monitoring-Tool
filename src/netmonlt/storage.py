@@ -5,15 +5,22 @@ One shared connection guarded by a lock: the collector (event loop) and the API
 """
 
 import json
+import secrets
 import sqlite3
 import threading
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
 from netmonlt import incidents as inc
 from netmonlt.alerts import Alert, AlertState
-from netmonlt.domain import CheckResult, Device, IncidentsConfig, Status
+from netmonlt.domain import (
+    CheckResult,
+    Device,
+    IncidentsConfig,
+    NotificationsConfig,
+    Status,
+)
 from netmonlt.ifstats import STATUS_OK, InterfaceState, SnmpStatus
 from netmonlt.qos import QosSample, QosSnapshot, QosState, QosStatus
 from netmonlt.quality import CheckSample
@@ -220,6 +227,48 @@ BEGIN SELECT RAISE(ABORT, 'auto-generated documentation is append-only'); END;
 -- however often, or from however many places, they are attempted.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_incident_events_auto
     ON incident_events(incident_id, kind) WHERE kind IN ('auto_documented', 'auto_resolved');
+-- Opt-in messages about alerts and new devices. One row per event and channel (the unique key makes
+-- it impossible to send twice, even across restarts). It holds no webhook address.
+CREATE TABLE IF NOT EXISTS notifications (
+    id        INTEGER PRIMARY KEY,
+    kind      TEXT NOT NULL,
+    ref       INTEGER NOT NULL,
+    channel   TEXT NOT NULL,
+    created   REAL NOT NULL,
+    payload   TEXT NOT NULL,
+    status    TEXT NOT NULL,
+    attempts  INTEGER NOT NULL DEFAULT 0,
+    next_try  REAL NOT NULL,
+    finished  REAL,
+    reason    TEXT,
+    UNIQUE (kind, ref, channel)
+);
+CREATE INDEX IF NOT EXISTS idx_notifications_status ON notifications(status, next_try);
+-- How far each kind of event has been looked at. Set when a channel is first switched on, so old
+-- events are never sent.
+CREATE TABLE IF NOT EXISTS notification_cursor (
+    kind     TEXT PRIMARY KEY,
+    last_ref INTEGER NOT NULL
+);
+-- Opt-in: addresses this computer has seen on its own network. `fingerprint` is a keyed hash, so
+-- the full hardware address is never stored; `shown_*` are the masked forms people see.
+CREATE TABLE IF NOT EXISTS neighbours (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    fingerprint TEXT NOT NULL UNIQUE,
+    shown_mac   TEXT NOT NULL,
+    shown_ip    TEXT NOT NULL,
+    private_mac INTEGER NOT NULL,
+    first_seen  REAL NOT NULL,
+    last_seen   REAL NOT NULL,
+    state       TEXT NOT NULL,
+    decided_at  REAL,
+    simulated   INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS neighbour_setup (
+    id       INTEGER PRIMARY KEY CHECK (id = 1),
+    salt     TEXT NOT NULL,
+    baseline REAL
+);
 -- QoS telemetry (opt-in, read-only SNMPv3). Raw counters are kept only for the LATEST poll of each
 -- element (needed to derive the next rate); history holds derived rates, one row per element
 -- per poll, for a bounded time. Counters are TEXT because a Counter64 can exceed signed 64-bit.
@@ -1111,6 +1160,141 @@ class Database:
                                         actor=actor, text=reason)
             return self._load_for_update(incident_id)
 
+    # ---- notifications (see notify.py)
+    def queue_notifications(
+        self, cfg: NotificationsConfig, wanted: Callable[[dict], dict | None], *, status: str,
+        now: float,
+    ) -> int:
+        """Queue a message per channel for every alert and new device not looked at yet, in one
+        transaction with the cursors. `wanted` turns an event into a payload, or None to leave it
+        out. On the first call only the starting point is recorded: old events are never sent."""
+        queued = 0
+        sources = {
+            "alert": ("SELECT id, device, ts, severity, from_status, to_status, message "
+                      "FROM alerts WHERE id > ? ORDER BY id LIMIT 200", "alerts"),
+            "new_device": ("SELECT id, shown_mac, shown_ip, private_mac, first_seen AS ts, state "
+                           "FROM neighbours WHERE id > ? ORDER BY id LIMIT 200", "neighbours"),
+        }
+        with self._lock, self._conn:
+            for kind, (query, table) in sources.items():
+                row = self._conn.execute(
+                    "SELECT last_ref FROM notification_cursor WHERE kind=?", (kind,)).fetchone()
+                if row is None:
+                    self._conn.execute(
+                        "INSERT INTO notification_cursor(kind, last_ref) "
+                        f"SELECT ?, COALESCE(MAX(id), 0) FROM {table}", (kind,))
+                    continue
+                events = self._conn.execute(query, (row["last_ref"],)).fetchall()
+                for event in events:
+                    payload = wanted({"kind": kind, **dict(event)})
+                    for channel in cfg.channels if payload is not None else ():
+                        queued += self._conn.execute(
+                            "INSERT OR IGNORE INTO notifications(kind, ref, channel, created, "
+                            "payload, status, next_try) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                            (kind, event["id"], channel, now, json.dumps(payload), status, now),
+                        ).rowcount
+                if events:
+                    self._conn.execute("UPDATE notification_cursor SET last_ref=? WHERE kind=?",
+                                       (events[-1]["id"], kind))
+        return queued
+
+    def forget_notification_cursor(self) -> None:
+        """No channel is on: start from the newest event again when one is switched back on."""
+        with self._lock, self._conn:
+            self._conn.execute("DELETE FROM notification_cursor")
+            self._conn.execute("UPDATE notifications SET status='expired', "
+                               "reason='notifications were switched off' WHERE status='pending'")
+
+    def due_notifications(self, now: float, limit: int = 20) -> list[dict]:
+        with self._lock:
+            return [dict(r) for r in self._conn.execute(
+                "SELECT * FROM notifications WHERE status='pending' AND next_try <= ? "
+                "ORDER BY id LIMIT ?", (now, limit))]
+
+    def update_notification(
+        self, notification_id: int, *, status: str, attempts: int, next_try: float,
+        finished: float | None, reason: str | None,
+    ) -> None:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "UPDATE notifications SET status=?, attempts=?, next_try=?, finished=?, reason=? "
+                "WHERE id=?", (status, attempts, next_try, finished, reason, notification_id))
+
+    def recent_notifications(self, limit: int = 20) -> list[dict]:
+        with self._lock:
+            return [dict(r) for r in self._conn.execute(
+                "SELECT id, kind, ref, channel, created, payload, status, attempts, finished, "
+                "reason FROM notifications ORDER BY id DESC LIMIT ?", (limit,))]
+
+    def prune_notifications(self, older_than: float) -> None:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "DELETE FROM notifications WHERE created < ? AND status != 'pending'",
+                (older_than,))
+
+    # ---- devices seen on this computer's network (see neighbours.py)
+    def neighbour_salt(self) -> str:
+        """This database's own random key for hardware-address fingerprints."""
+        with self._lock, self._conn:
+            self._conn.execute("INSERT OR IGNORE INTO neighbour_setup(id, salt) VALUES (1, ?)",
+                               (secrets.token_hex(32),))
+            return self._conn.execute(
+                "SELECT salt FROM neighbour_setup WHERE id=1").fetchone()["salt"]
+
+    def record_neighbours(self, seen: list[dict], *, now: float, baseline_s: float, cap: int,
+                          simulated: bool) -> int:
+        """Store what was seen. Everything met during the first `baseline_s` seconds is taken as
+        already belonging ("known"); after that, an unfamiliar one is "new". Returns how many."""
+        new = 0
+        with self._lock, self._conn:
+            row = self._conn.execute("SELECT baseline FROM neighbour_setup WHERE id=1").fetchone()
+            started = row["baseline"]
+            if started is None:
+                started = now
+                self._conn.execute("UPDATE neighbour_setup SET baseline=? WHERE id=1", (now,))
+            learning = now - started < baseline_s
+            total = self._conn.execute("SELECT COUNT(*) FROM neighbours").fetchone()[0]
+            for item in seen:
+                updated = self._conn.execute(
+                    "UPDATE neighbours SET last_seen=?, shown_ip=? WHERE fingerprint=?",
+                    (now, item["shown_ip"], item["fingerprint"])).rowcount
+                if updated or total >= cap:
+                    continue
+                self._conn.execute(
+                    "INSERT INTO neighbours(fingerprint, shown_mac, shown_ip, private_mac, "
+                    "first_seen, last_seen, state, simulated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (item["fingerprint"], item["shown_mac"], item["shown_ip"],
+                     int(item["private_mac"]), now, now, "known" if learning else "new",
+                     int(simulated)))
+                total += 1
+                new += not learning
+        return new
+
+    def list_neighbours(self, limit: int = 200) -> list[dict]:
+        with self._lock:
+            return [dict(r) for r in self._conn.execute(
+                "SELECT id, shown_mac, shown_ip, private_mac, first_seen, last_seen, state, "
+                "decided_at, simulated FROM neighbours "
+                "ORDER BY state != 'new', last_seen DESC, id DESC LIMIT ?", (limit,))]
+
+    def neighbour_counts(self) -> dict[str, int]:
+        with self._lock:
+            return {r["state"]: r["n"] for r in self._conn.execute(
+                "SELECT state, COUNT(*) AS n FROM neighbours GROUP BY state")}
+
+    def decide_neighbour(self, neighbour_id: int, state: str, now: float) -> bool:
+        """Record a person's decision. False if there is no such device."""
+        with self._lock, self._conn:
+            return bool(self._conn.execute(
+                "UPDATE neighbours SET state=?, decided_at=? WHERE id=?",
+                (state, now, neighbour_id)).rowcount)
+
+    def prune_neighbours(self, unseen_since: float) -> None:
+        """Forget devices nobody decided on that have not been seen for a long time."""
+        with self._lock, self._conn:
+            self._conn.execute("DELETE FROM neighbours WHERE state IN ('new', 'known') "
+                               "AND last_seen < ?", (unseen_since,))
+
     # ---- QoS telemetry
     def get_qos_status(self, device: str) -> QosStatus | None:
         with self._lock:
@@ -1433,8 +1617,14 @@ class Database:
             )
             if alert is not None:
                 self._conn.execute(
-                    "INSERT INTO alerts(device, ts, severity, from_status, to_status, message) "
-                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    # Removing a device deletes its alerts, and SQLite would then hand their
+                    # numbers out again. Incidents and notifications remember the last number they
+                    # handled, so a reused one would be skipped: always go past both.
+                    "INSERT INTO alerts(id, device, ts, severity, from_status, to_status, message) "
+                    "SELECT 1 + MAX(COALESCE((SELECT MAX(id) FROM alerts), 0), "
+                    "COALESCE((SELECT last_alert_id FROM incident_cursor), 0), "
+                    "COALESCE((SELECT last_ref FROM notification_cursor WHERE kind='alert'), 0)), "
+                    "?, ?, ?, ?, ?, ?",
                     (
                         alert.device,
                         alert.ts,

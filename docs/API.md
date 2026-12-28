@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [All documentation](README.md)
 
-Every endpoint is read-only JSON except the incident operator actions listed last; interactive documentation is at `/docs`.
+Every `GET` is read-only. Changes are `POST` or `PUT` and are accepted only from this computer, with the page's token; interactive documentation is at `/docs`.
 
 | Endpoint | Returns |
 |---|---|
@@ -24,8 +24,12 @@ Every endpoint is read-only JSON except the incident operator actions listed las
 | `GET /api/incidents/{id}/report?format=markdown\|json` | The write-up alone, as `text/markdown` (default) or JSON. |
 | `POST /api/incidents/{id}/auto-documentation` | Simulation only: generate the example documentation for a simulated incident (idempotent; 409 in real mode or when switched off). Acknowledge also returns `auto_documentation` and `auto_resolved`. |
 | `POST /api/incidents/{id}/acknowledge`, `/notes`, `/resolve`, `/reopen`, `PUT /api/incidents/{id}/report` | Operator actions (JSON bodies; unknown fields rejected). Local machine only, with the page's token (see [INCIDENTS.md](INCIDENTS.md)); 403 otherwise, 409 for a transition that is not allowed, 422 for invalid input. No endpoint deletes anything. Resolving a historical "recovery unknown" incident needs `"confirm_unknown_recovery": true`. |
+| `GET /api/notifications` | Which channels are on, any problem with each, and the latest messages with their `status` (`pending`, `sent`, `failed`, `expired`, `simulated`) and `reason`. Never an address. |
+| `POST /api/notifications/test` | `{"channel": "discord"}` or `"webhook"`: send one test message now. Local only, with the page's token; at most a few a minute. |
+| `GET /api/new-devices` | `{"enabled": false}`, or the devices noticed, with masked addresses, `private_mac`, `state` (`new`, `known`, `approved`, `ignored`) and `counts`. |
+| `POST /api/new-devices/{id}/decision` | `{"decision": "approve"}`, `"ignore"` or `"undo"`. Local only, with the page's token. |
 | `GET /healthz` | `{"ok": true}` |
 | `POST /api/setup` | With `--app` only: `{"choice": "demo"}` or `{"choice": "real"}`. |
-| `PUT /api/settings/secret` | With the settings page only: keep one SNMPv3 secret in the system's protected store. Only names the device file uses are accepted, and the value is never sent back. |
+| `PUT /api/settings/secret` | With the settings page only: keep one SNMPv3 secret or webhook address in the system's protected store. Only names the device file uses are accepted, and the value is never sent back. |
 | `GET /api/app` | `{"app": "NetMonLT", "version": ...}`: how a second copy recognises the first. |
 | `GET /api/settings`, `PUT /api/settings` | With `--app` or `--settings` only: the settings form's values, and saving them. 422 with `errors` by field; 409 with `code` `changed`, `confirm_replace` or `confirm_remove` when a person has to decide. Both are for this computer only. |
