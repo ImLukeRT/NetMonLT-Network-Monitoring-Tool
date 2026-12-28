@@ -31,7 +31,7 @@ from netmonlt.inventory import InventoryError
 from netmonlt.notify import LABELS, SECRET_NAMES
 from netmonlt.runtime import DEMO, REAL, Runtime, StartupError
 from netmonlt.secret_store import MAX_SECRET_LENGTH, SecretStoreError
-from netmonlt.security import BodyLimit, RateLimit, ReadOnly, SecurityHeaders
+from netmonlt.security import BodyLimit, HeadAsGet, RateLimit, ReadOnly, SecurityHeaders
 from netmonlt.settings import (
     SettingsForm,
     SettingsInvalid,
@@ -143,6 +143,7 @@ def create_webapp(
         _add_settings(web, runtime)
     web.mount("/", _Monitor(runtime, settings, public_demo_minutes))
     # The last one added is the outermost, so every answer, refusals included, gets the headers.
+    web.add_middleware(HeadAsGet)
     web.add_middleware(BodyLimit)
     if public:
         web.add_middleware(ReadOnly)

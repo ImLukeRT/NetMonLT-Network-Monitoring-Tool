@@ -28,7 +28,7 @@ from netmonlt.probes.base import Prober
 from netmonlt.qos import QosClient
 from netmonlt.qos_adapters import ADAPTERS
 from netmonlt.qos_poller import qos_stale_after_s, run_qos_forever
-from netmonlt.security import Allowance
+from netmonlt.security import Allowance, HeadAsGet
 from netmonlt.snmp import SnmpClient
 from netmonlt.snmp_poller import run_snmp_forever, snmp_stale_after_s
 from netmonlt.storage import Database
@@ -190,6 +190,7 @@ def create_app(
 
     app = FastAPI(title="NetMonLT", version=__version__, lifespan=lifespan)
     app.state.incident_token = change_token
+    app.add_middleware(HeadAsGet)
 
     def person_access(request: Request, what: str) -> tuple[bool, str | None]:
         """Whether whoever is asking may change anything here at all."""

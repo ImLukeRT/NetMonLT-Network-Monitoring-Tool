@@ -4,6 +4,7 @@
     pages inside another site, and never to guess file types;
   * BodyLimit: refuses oversized request bodies;
   * RateLimit: a per-visitor allowance, for when strangers can reach it;
+  * HeadAsGet: answers HEAD wherever GET works;
   * ReadOnly: refuses every request that is not a plain read, for the public demo.
 
 They are plain ASGI wrappers so they also cover the monitoring app and the static files, and cannot
@@ -123,6 +124,32 @@ class BodyLimit:
         except _TooLarge:
             if not started:
                 await refusal(scope, receive, send)
+
+
+class HeadAsGet:
+    """Answers HEAD (used by uptime checks and link previews) as GET without the body.
+
+    FastAPI adds only GET for a GET route, so HEAD would be refused with 405. Doing it here covers
+    every route, including ones added later.
+    """
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] != "HEAD":
+            await self.app(scope, receive, send)
+            return
+
+        async def without_body(message: Message) -> None:
+            # the headers, Content-Length included, stay as GET would send them
+            if message["type"] == "http.response.body":
+                if message.get("more_body", False):
+                    return
+                message = {"type": "http.response.body", "body": b""}
+            await send(message)
+
+        await self.app({**scope, "method": "GET"}, receive, without_body)
 
 
 class ReadOnly:

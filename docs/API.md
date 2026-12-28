@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [All documentation](README.md)
 
-Every `GET` is read-only. Changes are `POST` or `PUT` and are accepted only from this computer, with the page's token; interactive documentation is at `/docs`.
+Every `GET` is read-only, and `HEAD` works wherever `GET` does. Changes are `POST` or `PUT` and are accepted only from this computer, with the page's token; interactive documentation is at `/docs`.
 
 | Endpoint | Returns |
 |---|---|
